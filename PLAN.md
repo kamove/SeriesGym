@@ -6,6 +6,8 @@ Hoja de ruta para convertir el temporizador actual (un único `index.html` de ~4
 
 Cada fase es un PR independiente y desplegable: al final de cada una la app funciona y está publicada.
 
+> **Estado:** Fase 0 ✅ · Fase 1 ✅ · Fase 2 pendiente.
+
 ---
 
 ## Estado de partida
@@ -111,15 +113,15 @@ running(work) ──serie completada──► rest | next work | done
 
 **Objetivo:** separar el proyecto en archivos nativos sin cambiar comportamiento, y montar la infraestructura de tests.
 
-- [ ] `index.html` solo con estructura; CSS en `src/css/{tokens,base,components}.css`.
-- [ ] JS en módulos ES: `config`, `core/format`, `storage/settings-store`, `platform/{audio,haptics}`, `ui/render`, `main`.
-- [ ] Eliminar código muerto (`resetTimer`).
-- [ ] `package.json` solo con scripts (`dev`, `test`, `check`), sin dependencias.
-- [ ] `tools/serve.mjs`: servidor estático con MIME correctos y sin caché.
-- [ ] Tests unitarios de `format` y `settings-store` con `node:test` (localStorage simulado).
-- [ ] `tests/e2e/smoke.mjs`: arranca Chromium headless por CDP y recorre iniciar/pausar, series, reinicio, ajustes y persistencia.
-- [ ] `.gitignore`, `.editorconfig`, README con requisitos y comandos.
-- [ ] Verificación visual en 360px, 768px y landscape.
+- [x] `index.html` solo con estructura; CSS en `src/css/{tokens,base,components}.css`.
+- [x] JS en módulos ES: `config`, `core/format`, `storage/settings-store`, `platform/{audio,haptics}`, `ui/render`, `main`.
+- [x] Eliminar código muerto (`resetTimer`).
+- [x] `package.json` solo con scripts (`dev`, `test`, `check`), sin dependencias.
+- [x] `tools/serve.mjs`: servidor estático con MIME correctos y sin caché.
+- [x] Tests unitarios de `format` y `settings-store` con `node:test` (localStorage simulado).
+- [x] `tests/e2e/smoke.mjs`: arranca Chromium headless por CDP y recorre iniciar/pausar, series, reinicio, ajustes y persistencia.
+- [x] `.gitignore`, `.editorconfig`, README con requisitos y comandos.
+- [x] Verificación visual en 360px, 768px y landscape.
 
 **Criterio de aceptación:** la app se ve y se comporta igual; `npm test` y `npm run check` en verde; e2e de humo pasa; 0 errores en consola; documentado que hace falta servidor local (no `file://`).
 
@@ -129,13 +131,13 @@ running(work) ──serie completada──► rest | next work | done
 
 ## Fase 1 — Temporizador correcto y sesión recuperable (PR 2)
 
-- [ ] Motor `core/timer.js` basado en timestamps (`endsAt`) + `requestAnimationFrame` para el anillo; el texto cambia solo al cambiar el segundo.
-- [ ] Recalcular al volver a la pestaña/app (`visibilitychange`, `pageshow`).
-- [ ] Deriva eliminada por diseño; test con reloj falso que simula 3 min con ticks irregulares.
-- [ ] Al terminar, el temporizador vuelve a la duración completa (hoy queda muerto en 00:00).
-- [ ] Persistir la sesión en cada transición; restaurar al recargar (tiempo, fase, series).
-- [ ] Si al volver ya expiró, disparar el aviso una sola vez.
-- [ ] Tests unitarios: deriva, pausa/reanudación, expiración en background, restauración.
+- [x] Motor `core/timer.js` basado en timestamps (`endsAt`) + `requestAnimationFrame` para el anillo; el texto cambia solo al cambiar el segundo.
+- [x] Recalcular al volver a la pestaña/app (`visibilitychange`, `pageshow`).
+- [x] Deriva eliminada por diseño; test con reloj falso que simula 3 min con ticks irregulares.
+- [x] Al terminar, el temporizador vuelve a la duración completa (hoy queda muerto en 00:00).
+- [x] Persistir la sesión en cada transición; restaurar al recargar (tiempo, fase, series).
+- [x] Si al volver ya expiró, disparar el aviso una sola vez.
+- [x] Tests unitarios: deriva, pausa/reanudación, expiración en background, restauración.
 
 **Criterio de aceptación:** 3 minutos en background dan un tiempo exacto al volver; recargar a mitad conserva el estado; `core/timer.js` con cobertura > 90 %.
 

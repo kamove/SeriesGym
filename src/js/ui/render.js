@@ -9,9 +9,9 @@ export function updateDisplay(els, state) {
   els.timer.setAttribute('aria-label', label);
 }
 
-export function updateProgress(els, state) {
-  const progress = state.timeLeft / state.totalTime;
-  els.progressFill.setAttribute('stroke-dashoffset', CIRCUMFERENCE * (1 - progress));
+export function updateProgress(els, ratio) {
+  const clamped = Math.min(1, Math.max(0, ratio));
+  els.progressFill.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - clamped));
 }
 
 export function updateTheme(els, state) {

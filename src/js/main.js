@@ -1,81 +1,150 @@
 import { CIRCUMFERENCE } from './config.js';
+import { createTimer } from './core/timer.js';
 import { loadSavedState, saveState } from './storage/settings-store.js';
+import { loadSession, saveSession } from './storage/session-store.js';
 import { initAudio, playBeep } from './platform/audio.js';
 import { vibrate } from './platform/haptics.js';
 import * as ui from './ui/render.js';
 
 const els = {};
 let state = null;
-let intervalId = null;
+let timer = null;
+let frameId = null;
+let lastSecond = null;
+let lastRunning = null;
 
-function start() {
-  if (state.isRunning || state.timeLeft <= 0) return;
-  state.isRunning = true;
-  ui.setRunningVisual(els, true);
-  ui.updateDisplay(els, state);
-  initAudio();
-  intervalId = setInterval(() => {
-    state.timeLeft--;
+function syncView(force = false) {
+  const seconds = Math.ceil(timer.remainingMs / 1000);
+  const isRunning = timer.running;
+
+  state.totalTime = timer.totalMs / 1000;
+  state.timeLeft = seconds;
+  state.isRunning = isRunning;
+
+  if (force || seconds !== lastSecond || isRunning !== lastRunning) {
+    lastSecond = seconds;
+    lastRunning = isRunning;
     ui.updateDisplay(els, state);
-    ui.updateProgress(els, state);
-    if (state.timeLeft <= 0) {
-      stop();
-      onTimerEnd();
-    }
-  }, 1000);
+    ui.setRunningVisual(els, isRunning);
+  }
+
+  ui.updateProgress(els, timer.ratio);
 }
 
-function stop() {
-  state.isRunning = false;
-  ui.setRunningVisual(els, false);
-  ui.updateDisplay(els, state);
-  if (intervalId) {
-    clearInterval(intervalId);
-    intervalId = null;
+function scheduleFrame() {
+  if (frameId === null) {
+    frameId = requestAnimationFrame(frameLoop);
   }
 }
 
-function onTimerEnd() {
-  if (state.sound) playBeep();
-  vibrate();
+function cancelFrame() {
+  if (frameId !== null) {
+    cancelAnimationFrame(frameId);
+    frameId = null;
+  }
+}
+
+function frameLoop() {
+  frameId = null;
+  const result = timer.tick();
+  if (result.justEnded) {
+    handleEnd();
+    return;
+  }
+  syncView();
+  if (timer.running) scheduleFrame();
+}
+
+function startTimer() {
+  if (!timer.start()) return;
+  initAudio();
+  syncView(true);
+  saveSession(timer);
+  scheduleFrame();
+}
+
+function pauseTimer() {
+  if (!timer.running) return;
+  timer.pause();
+  cancelFrame();
+  syncView(true);
+  saveSession(timer);
+}
+
+function handleEnd({ restored = false } = {}) {
+  lastSecond = 0;
+  lastRunning = false;
+  state.timeLeft = 0;
+  state.isRunning = false;
+  ui.updateDisplay(els, state);
+  ui.updateProgress(els, 0);
+  ui.setRunningVisual(els, false);
+
+  if (!restored) {
+    if (state.sound) playBeep();
+    vibrate();
+  }
+
   ui.showModal(els);
+
+  if (restored) {
+    // El aviso ya se ha mostrado: se deja el temporizador listo para repetir
+    // y se persiste para no volver a avisar en la siguiente recarga.
+    timer.reset();
+    lastSecond = null;
+    lastRunning = null;
+    syncView(true);
+  }
+
+  saveSession(timer);
+}
+
+function closeModal() {
+  ui.hideModal(els);
+  if (timer.remainingMs <= 0) {
+    timer.reset();
+    cancelFrame();
+    syncView(true);
+    saveSession(timer);
+  }
 }
 
 function resetAll() {
-  stop();
+  timer.pause();
+  cancelFrame();
+  timer.reset();
   state.completed.clear();
-  state.timeLeft = state.totalTime;
   ui.renderSeries(els, state);
-  ui.updateDisplay(els, state);
-  ui.updateProgress(els, state);
+  syncView(true);
+  saveSession(timer);
   saveState(state);
 }
 
 function handleTimerClick() {
-  if (state.isRunning) {
-    stop();
+  if (timer.running) {
+    pauseTimer();
   } else {
-    start();
+    startTimer();
   }
 }
 
 function handleSerieClick(button) {
   const number = Number(button.dataset.serie);
+
   if (state.completed.has(number)) {
     state.completed.delete(number);
-    stop();
-    state.timeLeft = state.totalTime;
+    timer.reset();
+    cancelFrame();
     button.classList.remove('completed');
-    ui.updateDisplay(els, state);
-    ui.updateProgress(els, state);
+    syncView(true);
+    saveSession(timer);
   } else {
     state.completed.add(number);
     button.classList.add('completed');
-    state.timeLeft = state.totalTime;
-    ui.updateDisplay(els, state);
-    ui.updateProgress(els, state);
-    if (!state.isRunning) start();
+    timer.reset();
+    startTimer();
   }
+
   button.setAttribute(
     'aria-label',
     `Serie ${number} ${state.completed.has(number) ? 'completada' : 'pendiente'}`,
@@ -104,8 +173,8 @@ function applySettings() {
 
   if (newDuration !== state.duration) {
     state.duration = newDuration;
-    state.totalTime = newDuration * 60;
-    state.timeLeft = state.totalTime;
+    timer.setDuration(newDuration * 60000);
+    cancelFrame();
     changed = true;
   }
 
@@ -120,10 +189,10 @@ function applySettings() {
   els.soundBtn.textContent = state.sound ? '🔊' : '🔇';
 
   if (changed) {
-    stop();
-    ui.updateDisplay(els, state);
-    ui.updateProgress(els, state);
+    syncView(true);
+    saveSession(timer);
   }
+
   saveState(state);
 }
 
@@ -134,9 +203,35 @@ function toggleSound() {
   saveState(state);
 }
 
+function resync() {
+  if (!timer) return;
+
+  if (!timer.running) {
+    syncView(true);
+    return;
+  }
+
+  const result = timer.tick();
+  if (result.justEnded) {
+    handleEnd();
+    return;
+  }
+
+  syncView(true);
+  scheduleFrame();
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    resync();
+  } else {
+    saveSession(timer);
+  }
+}
+
 function onKeyDown(event) {
   if (event.key === 'Escape' && els.modal.classList.contains('open')) {
-    ui.hideModal(els);
+    closeModal();
     return;
   }
   if (event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space') {
@@ -152,9 +247,9 @@ function bindEvents() {
   els.themeBtn.addEventListener('click', toggleTheme);
   els.settingsBtn.addEventListener('click', toggleSettings);
   els.soundBtn.addEventListener('click', toggleSound);
-  els.modalClose.addEventListener('click', () => ui.hideModal(els));
+  els.modalClose.addEventListener('click', closeModal);
   els.modal.addEventListener('click', (event) => {
-    if (event.target === els.modal) ui.hideModal(els);
+    if (event.target === els.modal) closeModal();
   });
   els.durationInput.addEventListener('change', applySettings);
   els.seriesInput.addEventListener('change', applySettings);
@@ -164,6 +259,8 @@ function bindEvents() {
     if (button && els.series.contains(button)) handleSerieClick(button);
   });
   document.addEventListener('keydown', onKeyDown);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('pageshow', resync);
 }
 
 function cacheElements() {
@@ -199,12 +296,38 @@ function init() {
     isRunning: false,
   };
 
+  timer = createTimer(() => Date.now());
+  const restored = loadSession();
+  if (restored) {
+    timer.load(restored);
+  } else {
+    timer.setDuration(saved.duration * 60000);
+  }
+
   ui.updateTheme(els, state);
-  ui.updateDisplay(els, state);
-  ui.updateProgress(els, state);
   ui.renderSeries(els, state);
   ui.syncSettingsUI(els, state);
+  syncView(true);
   bindEvents();
+
+  if (!restored) return;
+
+  if (timer.running) {
+    const result = timer.tick();
+    if (result.justEnded) {
+      handleEnd({ restored: true });
+    } else {
+      syncView(true);
+      scheduleFrame();
+    }
+    return;
+  }
+
+  if (timer.remainingMs <= 0) {
+    timer.reset();
+    syncView(true);
+    saveSession(timer);
+  }
 }
 
 init();

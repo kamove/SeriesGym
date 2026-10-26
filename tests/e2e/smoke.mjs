@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SESSION_KEY, SESSION_VERSION } from '../../src/js/config.js';
 import { createStaticServer } from '../../tools/serve.mjs';
 
 const CHROMIUM_CANDIDATES = [
@@ -209,6 +210,37 @@ async function run() {
       );
     };
 
+    const reload = async () => {
+      await evaluate(browser, sessionId, 'window.__seriesgymBootMarker = true');
+      await browser.send('Page.reload', { ignoreCache: true }, sessionId);
+      await waitFor(
+        async () =>
+          (await evaluate(browser, sessionId, 'document.readyState')) === 'complete' &&
+          (await evaluate(browser, sessionId, 'typeof window.__seriesgymBootMarker')) ===
+            'undefined',
+        { message: 'la recarga no terminó' },
+      );
+    };
+
+    // Inyecta una sesión antes de que arranque la app, evitando que la página
+    // anterior la sobrescriba al navegar.
+    const reloadWithSession = async (session) => {
+      const source = `localStorage.setItem(${JSON.stringify(SESSION_KEY)}, ${JSON.stringify(
+        JSON.stringify({ version: SESSION_VERSION, ...session }),
+      )});`;
+      const { identifier } = await browser.send(
+        'Page.addScriptToEvaluateOnNewDocument',
+        { source },
+        sessionId,
+      );
+      await reload();
+      await browser.send(
+        'Page.removeScriptToEvaluateOnNewDocument',
+        { identifier },
+        sessionId,
+      );
+    };
+
     await load();
     console.log('✓ Carga inicial');
 
@@ -325,16 +357,24 @@ async function run() {
     assert.equal(await textOf(browser, sessionId, '#soundBtn'), '🔇');
     console.log('✓ Tema y sonido conmutan');
 
-    await evaluate(browser, sessionId, 'window.__seriesgymReloadMarker = true');
-    await browser.send('Page.reload', { ignoreCache: true }, sessionId);
-    await waitFor(
-      async () =>
-        (await evaluate(browser, sessionId, 'document.readyState')) === 'complete' &&
-        (await evaluate(browser, sessionId, 'typeof window.__seriesgymReloadMarker')) === 'undefined',
-      { message: 'la recarga no terminó' },
-    );
+    await waitFor(async () => (await textOf(browser, sessionId, '#timer')) === '01:59', {
+      message: 'la cuenta atrás no avanzó',
+    });
+    await click(browser, sessionId, '#timer');
+    const pausedBeforeReload = await textOf(browser, sessionId, '#timer');
+    assert.equal(pausedBeforeReload, '01:59');
 
-    assert.equal(await textOf(browser, sessionId, '#timer'), '02:00');
+    await reload();
+
+    assert.equal(await textOf(browser, sessionId, '#timer'), pausedBeforeReload);
+    assert.equal(
+      await evaluate(
+        browser,
+        sessionId,
+        'document.getElementById("timer").classList.contains("running")',
+      ),
+      false,
+    );
     assert.equal(
       await evaluate(browser, sessionId, 'document.getElementById("durationInput").value'),
       '2',
@@ -353,7 +393,63 @@ async function run() {
       ),
       true,
     );
-    console.log('✓ Ajustes, tema, sonido y series persisten tras recargar');
+    console.log('✓ Sesión pausada, ajustes, tema y sonido persisten tras recargar');
+
+    await reloadWithSession({
+      totalMs: 120000,
+      remainingMs: 60000,
+      running: true,
+      endsAt: Date.now() + 60000,
+    });
+    assert.equal(
+      await evaluate(
+        browser,
+        sessionId,
+        'document.getElementById("timer").classList.contains("running")',
+      ),
+      true,
+    );
+    const restoredRunningAt = await textOf(browser, sessionId, '#timer');
+    assert.ok(['01:00', '00:59'].includes(restoredRunningAt), restoredRunningAt);
+    await delay(1200);
+    assert.notEqual(await textOf(browser, sessionId, '#timer'), restoredRunningAt);
+    console.log('✓ Una sesión en marcha se restaura y sigue corriendo');
+
+    await reloadWithSession({
+      totalMs: 120000,
+      remainingMs: 5000,
+      running: true,
+      endsAt: Date.now() - 3000,
+    });
+    assert.equal(
+      await evaluate(
+        browser,
+        sessionId,
+        'document.getElementById("modal").classList.contains("open")',
+      ),
+      true,
+    );
+    assert.equal(await textOf(browser, sessionId, '#timer'), '02:00');
+    const storedSession = await evaluate(
+      browser,
+      sessionId,
+      'JSON.parse(localStorage.getItem("seriesgym-session"))',
+    );
+    assert.equal(storedSession.running, false);
+    assert.equal(storedSession.remainingMs, 120000);
+    console.log('✓ Una sesión expirada avisa una sola vez y deja el timer listo');
+
+    await click(browser, sessionId, '#modalClose');
+    await reload();
+    assert.equal(
+      await evaluate(
+        browser,
+        sessionId,
+        'document.getElementById("modal").classList.contains("open")',
+      ),
+      false,
+    );
+    assert.equal(await textOf(browser, sessionId, '#timer'), '02:00');
 
     const errors = browser.consoleErrors(sessionId);
     assert.deepEqual(
@@ -363,7 +459,7 @@ async function run() {
     );
     console.log('✓ Sin errores en consola');
 
-    console.log('\nE2E de humo: 8 comprobaciones OK');
+    console.log('\nE2E de humo: 11 comprobaciones OK');
   } finally {
     if (browser) {
       try {

@@ -9,6 +9,9 @@ Al tocar el temporizador empieza la cuenta atrás; al marcar una serie, el tiemp
 ## Características
 
 - Temporizador configurable (1–99 minutos) con inicio/pausa al tocar
+- **Cuenta atrás exacta** basada en marcas de tiempo: no se desvía al cambiar de pestaña ni al bloquear el móvil
+- **Sesión recuperable**: al recargar se conserva el tiempo restante, si estaba en marcha y las series completadas
+- Al terminar, queda listo para volver a empezar con un toque
 - Botones de serie dinámicos (1–20) para marcar progreso
 - Reinicio automático al marcar una serie
 - Aviso al finalizar: sonido, vibración y notificación en pantalla
@@ -51,8 +54,8 @@ CHROME_BIN=/ruta/al/chrome npm run e2e
 index.html              estructura y semántica
 src/css/                tokens, base y componentes
 src/js/config.js        constantes y valores por defecto
-src/js/core/            lógica pura (formato, y en siguientes fases timer/workout)
-src/js/storage/         persistencia en localStorage
+src/js/core/            lógica pura (timer basado en timestamps, formato)
+src/js/storage/         persistencia de ajustes y de la sesión en curso
 src/js/platform/        audio y vibración
 src/js/ui/              pintado del DOM
 src/js/main.js          arranque y cableado

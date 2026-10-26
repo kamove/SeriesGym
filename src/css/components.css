@@ -22,7 +22,6 @@
   stroke: var(--primary);
   stroke-width: 6;
   stroke-linecap: round;
-  transition: stroke-dashoffset 0.5s linear;
 }
 
 .timer {
