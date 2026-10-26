@@ -1,0 +1,16 @@
+{
+  "name": "seriesgym",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Temporizador de entrenamiento con series. HTML, CSS y JavaScript nativos, sin dependencias.",
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "test": "node --test",
+    "e2e": "node tests/e2e/smoke.mjs",
+    "check": "node tools/check.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

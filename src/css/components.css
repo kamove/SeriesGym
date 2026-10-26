@@ -1,0 +1,248 @@
+.timer-wrapper {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  margin: 0 auto 1.5rem;
+}
+
+.progress-ring {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.progress-bg {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 6;
+}
+
+.progress-fill {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s linear;
+}
+
+.timer {
+  position: absolute;
+  inset: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 4.5rem;
+  font-weight: 700;
+  background: var(--panel);
+  border-radius: 50%;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 0.2s, box-shadow 0.2s;
+  z-index: 1;
+}
+
+.timer:hover {
+  background: var(--panel-hover);
+}
+
+.timer.running {
+  box-shadow: 0 0 20px var(--glow);
+}
+
+.timer:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+}
+
+.series-info {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 0.8rem;
+  min-height: 1.3rem;
+}
+
+.series {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+  margin-bottom: 1.2rem;
+  min-height: 48px;
+}
+
+.serie-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.serie-btn:hover {
+  border-color: var(--success);
+}
+
+.serie-btn:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.serie-btn.completed {
+  background: var(--success);
+  border-color: var(--success);
+  color: #fff;
+}
+
+.modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s, visibility 0.25s;
+}
+
+.modal.open {
+  opacity: 1;
+  visibility: visible;
+}
+
+.modal-content {
+  background: var(--panel);
+  padding: 2rem 2.5rem;
+  border-radius: 16px;
+  text-align: center;
+  max-width: 320px;
+  width: 90%;
+  transform: scale(0.85);
+  transition: transform 0.25s ease;
+}
+
+.modal.open .modal-content {
+  transform: scale(1);
+}
+
+.modal-content h2 {
+  color: var(--primary);
+  margin-bottom: 0.5rem;
+  font-size: 1.4rem;
+}
+
+.modal-content p {
+  color: var(--text-muted);
+  margin-bottom: 1.5rem;
+  font-size: 0.95rem;
+}
+
+.modal-content button {
+  padding: 0.6rem 2rem;
+  font-size: 1rem;
+  font-weight: 700;
+  border: none;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.modal-content button:hover {
+  background: var(--primary-dark);
+}
+
+.modal-content button:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.completion-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 20px;
+  background: var(--success);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 360px) {
+  .timer-wrapper {
+    width: 180px;
+    height: 180px;
+  }
+
+  .timer {
+    font-size: 3.5rem;
+  }
+
+  .timer-wrapper .progress-ring {
+    width: 180px;
+    height: 180px;
+  }
+
+  .modal-content {
+    padding: 1.5rem;
+    margin: 1rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .timer-wrapper {
+    width: 250px;
+    height: 250px;
+  }
+
+  .timer {
+    font-size: 5rem;
+  }
+
+  .timer-wrapper .progress-ring {
+    width: 250px;
+    height: 250px;
+  }
+
+  .serie-btn {
+    width: 56px;
+    height: 56px;
+    font-size: 1.1rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .timer-wrapper {
+    width: 150px;
+    height: 150px;
+    margin-bottom: 1rem;
+  }
+
+  .timer {
+    font-size: 2.8rem;
+  }
+
+  .timer-wrapper .progress-ring {
+    width: 150px;
+    height: 150px;
+  }
+
+  .series {
+    margin-bottom: 0.8rem;
+  }
+}
