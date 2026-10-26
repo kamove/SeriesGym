@@ -510,7 +510,7 @@ async function run() {
       await evaluate(
         browser,
         sessionId,
-        'document.getElementById("modal").classList.contains("open")',
+        'document.getElementById("modal").open',
       ),
       true,
     );
@@ -530,7 +530,7 @@ async function run() {
       await evaluate(
         browser,
         sessionId,
-        'document.getElementById("modal").classList.contains("open")',
+        'document.getElementById("modal").open',
       ),
       false,
     );

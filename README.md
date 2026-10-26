@@ -22,7 +22,7 @@ Al tocar el temporizador empieza la cuenta atrás; al marcar una serie, el tiemp
 - Reinicio automático al marcar una serie
 - Aviso al finalizar: sonido, vibración y notificación en pantalla
 - Diseño responsive con soporte de safe areas
-- Accesible: etiquetas ARIA, foco visible y navegación por teclado
+- Accesible: diálogo nativo con foco atrapado, anuncios solo de hitos, contraste AA y atajos (`Espacio`, `R`, `S`)
 
 ## Requisitos
 
@@ -42,8 +42,9 @@ Abre <http://localhost:8080>. El servidor no tiene dependencias: es `tools/serve
 ## Tests
 
 ```bash
-npm test        # unitarios con node:test
+npm test        # unitarios con node:test (incluye contraste AA)
 npm run e2e     # humo en Chromium headless vía CDP (sin librerías)
+npm run a11y    # árbol de accesibilidad, diálogo y atajos
 npm run check   # sintaxis JS + referencias de index.html
 ```
 
@@ -82,4 +83,4 @@ Los botones **1**, **2**, **3**… siguen sirviendo para marcar o corregir serie
 
 ## Hoja de ruta
 
-El plan de evolución (temporizador basado en timestamps, modo serie/descanso, historial, PWA y accesibilidad) está en [PLAN.md](./PLAN.md).
+El plan de evolución (historial, PWA y despliegue) está en [PLAN.md](./PLAN.md) y la guía de accesibilidad en [docs/ACCESIBILIDAD.md](./docs/ACCESIBILIDAD.md).

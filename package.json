@@ -8,6 +8,7 @@
     "dev": "node tools/serve.mjs",
     "test": "node --test",
     "e2e": "node tests/e2e/smoke.mjs",
+    "a11y": "node tests/e2e/a11y.mjs",
     "check": "node tools/check.mjs"
   },
   "engines": {

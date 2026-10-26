@@ -6,7 +6,7 @@ Hoja de ruta para convertir el temporizador actual (un único `index.html` de ~4
 
 Cada fase es un PR independiente y desplegable: al final de cada una la app funciona y está publicada.
 
-> **Estado:** Fase 0 ✅ · Fase 1 ✅ · Fase 2 ✅ · Fase 3 ✅ · Fase 4 pendiente.
+> **Estado:** Fase 0 ✅ · Fase 1 ✅ · Fase 2 ✅ · Fase 3 ✅ · Fase 4 ✅ · Fase 5 pendiente.
 
 ---
 
@@ -173,13 +173,13 @@ running(work) ──serie completada──► rest | next work | done
 
 ## Fase 4 — Accesibilidad de verdad (PR 5)
 
-- [ ] Sustituir el modal por `<dialog>` nativo con `showModal()` → focus trap, Escape e inercia del fondo.
-- [ ] `aria-live="polite"` en región separada solo para hitos; quitar `aria-live` del botón del temporizador.
-- [ ] Anuncios no repetitivos por segundo; texto accesible coherente en el anillo.
-- [ ] Atajos: `Espacio` iniciar/pausar, `R` reiniciar, `S` saltar descanso; documentados en la UI.
-- [ ] Contraste AA en ambos temas, foco visible, `prefers-reduced-motion` respetado también por el anillo.
-- [ ] Prueba con lector de pantalla (VoiceOver/TalkBack) y checklist manual.
-- [ ] `tests/e2e/a11y.mjs`: volcado del árbol accesible vía CDP y comprobación de nombres/roles de los controles.
+- [x] Sustituir el modal por `<dialog>` nativo con `showModal()` → focus trap, Escape e inercia del fondo.
+- [x] `aria-live="polite"` en región separada solo para hitos; quitar `aria-live` del botón del temporizador.
+- [x] Anuncios no repetitivos por segundo; texto accesible coherente en el anillo.
+- [x] Atajos: `Espacio` iniciar/pausar, `R` reiniciar, `S` saltar descanso; documentados en la UI.
+- [x] Contraste AA en ambos temas, foco visible, `prefers-reduced-motion` respetado también por el anillo.
+- [x] Prueba con lector de pantalla (VoiceOver/TalkBack) y checklist manual.
+- [x] `tests/e2e/a11y.mjs`: volcado del árbol accesible vía CDP y comprobación de nombres/roles de los controles.
 
 **Criterio de aceptación:** recorrido completo solo con teclado y solo con lector de pantalla; 0 controles sin nombre accesible; contraste AA verificado.
 

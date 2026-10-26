@@ -16,6 +16,7 @@ import * as ui from './ui/render.js';
 
 const els = {};
 const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let state = null;
 let timer = null;
 let workout = null;
@@ -40,7 +41,8 @@ function syncView(force = false) {
   state.timeLeft = seconds;
   state.isRunning = isRunning;
 
-  if (force || seconds !== lastSecond || isRunning !== lastRunning) {
+  const displayChanged = force || seconds !== lastSecond || isRunning !== lastRunning;
+  if (displayChanged) {
     lastSecond = seconds;
     lastRunning = isRunning;
     ui.updateDisplay(els, state);
@@ -53,7 +55,9 @@ function syncView(force = false) {
     ui.updatePhase(els, state);
   }
 
-  ui.updateProgress(els, timer.ratio);
+  if (!reducedMotion.matches || displayChanged) {
+    ui.updateProgress(els, timer.ratio);
+  }
 
   if (phase === 'countdown' && seconds > 0 && seconds !== lastCountdownSecond) {
     lastCountdownSecond = seconds;
@@ -105,6 +109,50 @@ function hasRestStarted(events) {
   return events.some((event) => event.type === 'rest-start');
 }
 
+function restSeconds() {
+  return Math.round(workout.config.restMs / 1000);
+}
+
+function announcementFor(events) {
+  const complete = events.find((event) => event.type === 'workout-complete');
+  if (complete) {
+    return `Entrenamiento completado. ${workout.config.seriesCount} series.`;
+  }
+
+  const restEnd = events.find((event) => event.type === 'rest-end');
+  if (restEnd) {
+    return restEnd.autoStarted
+      ? `Descanso terminado. Empieza la serie ${restEnd.nextSeries}.`
+      : `Descanso terminado. Toca para empezar la serie ${restEnd.nextSeries}.`;
+  }
+
+  const series = events.find((event) => event.type === 'series-complete');
+  if (series) {
+    return hasRestStarted(events)
+      ? `Serie ${series.seriesIndex} completada. Descanso de ${restSeconds()} segundos.`
+      : `Serie ${series.seriesIndex} completada. Prepara la serie ${workout.seriesIndex}.`;
+  }
+
+  const marked = events.find((event) => event.type === 'series-marked');
+  if (marked) {
+    return hasRestStarted(events)
+      ? `Serie ${marked.seriesIndex} completada. Descanso de ${restSeconds()} segundos.`
+      : `Serie ${marked.seriesIndex} completada.`;
+  }
+
+  const unmarked = events.find((event) => event.type === 'series-unmarked');
+  if (unmarked) {
+    return `Serie ${unmarked.seriesIndex} pendiente.`;
+  }
+
+  const countdown = events.find((event) => event.type === 'countdown-start');
+  if (countdown) {
+    return `Cuenta atrás para la serie ${countdown.seriesIndex}.`;
+  }
+
+  return '';
+}
+
 function handleEvents(events, { silent = false } = {}) {
   for (const event of events) {
     switch (event.type) {
@@ -149,11 +197,18 @@ function handleEvents(events, { silent = false } = {}) {
         break;
     }
   }
+
+  const message = announcementFor(events);
+  if (message) ui.announce(els, message);
 }
 
-function afterTransition(events, { silent = false } = {}) {
+function afterTransition(events, { silent = false, renderSeries = true } = {}) {
   handleEvents(events, { silent });
-  ui.renderSeries(els, state);
+  if (renderSeries) {
+    ui.renderSeries(els, state);
+  } else {
+    ui.updateSeriesInfo(els, state);
+  }
   syncView(true);
   saveSession(workout);
   updateSettingsHint();
@@ -228,6 +283,8 @@ function undoReset() {
   saveSession(workout);
   saveState(state);
   updateSettingsHint();
+  ui.announce(els, 'Reinicio deshecho.');
+  els.timer.focus();
   if (timer.running) scheduleFrame();
 }
 
@@ -235,7 +292,13 @@ function handleSerieClick(button) {
   clearUndo();
   const number = Number(button.dataset.serie);
   const events = workout.markSeries(number);
-  afterTransition(events);
+  const completed = workout.completed.has(number);
+
+  button.classList.toggle('completed', completed);
+  button.setAttribute('aria-pressed', String(completed));
+  button.setAttribute('aria-label', `Serie ${number}`);
+
+  afterTransition(events, { renderSeries: false });
   saveState(state);
 }
 
@@ -344,7 +407,7 @@ function onVisibilityChange() {
 
 function onKeyDown(event) {
   if (event.key === 'Escape') {
-    if (els.modal.classList.contains('open')) {
+    if (els.modal.open) {
       closeModal();
       return;
     }
@@ -355,14 +418,28 @@ function onKeyDown(event) {
     }
   }
 
+  if (els.modal.open || els.settingsPanel.classList.contains('open')) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+
   const tag = event.target.tagName;
-  if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA') {
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+  if (event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space') {
+    if (tag === 'BUTTON') return;
+    event.preventDefault();
+    handleTimerClick();
     return;
   }
 
-  if (event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space') {
+  if (event.key === 'r' || event.key === 'R') {
     event.preventDefault();
-    handleTimerClick();
+    resetAll();
+    return;
+  }
+
+  if ((event.key === 's' || event.key === 'S') && workout.canSkip) {
+    event.preventDefault();
+    skipPhase();
   }
 }
 
@@ -381,6 +458,9 @@ function bindEvents() {
   els.modalClose.addEventListener('click', closeModal);
   els.modal.addEventListener('click', (event) => {
     if (event.target === els.modal) closeModal();
+  });
+  els.modal.addEventListener('close', () => {
+    document.body.classList.remove('modal-open');
   });
   document.addEventListener('click', (event) => {
     if (!els.settingsPanel.classList.contains('open')) return;
@@ -436,6 +516,7 @@ function cacheElements() {
   els.modalTitle = document.getElementById('modalTitle');
   els.modalMsg = document.getElementById('modalMsg');
   els.modalClose = document.getElementById('modalClose');
+  els.liveRegion = document.getElementById('liveRegion');
   els.toast = document.getElementById('toast');
   els.toastMsg = document.getElementById('toastMsg');
   els.undoBtn = document.getElementById('undoBtn');

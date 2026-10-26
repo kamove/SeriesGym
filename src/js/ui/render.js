@@ -11,12 +11,20 @@ export function updateDisplay(els, state) {
   els.timer.textContent = isCountdown ? String(state.timeLeft) : formatTime(state.timeLeft);
 
   let label;
-  if (isCountdown) {
-    label = `Preparado: ${state.timeLeft}, toca para ${state.isRunning ? 'detener' : 'empezar'}`;
-  } else if (state.isRunning) {
-    label = `Faltan ${formatTime(state.timeLeft)}, toca para detener`;
+  if (state.phase === 'done') {
+    label = 'Entrenamiento completado. Toca para empezar de nuevo.';
+  } else if (isCountdown) {
+    label = `Preparado: ${state.timeLeft}. Toca para ${state.isRunning ? 'detener' : 'empezar'}`;
   } else {
-    label = `Temporizador ${formatTime(state.timeLeft)}, toca para iniciar`;
+    const context =
+      state.phase === 'work'
+        ? `Serie ${state.seriesIndex} de ${state.seriesCount}. `
+        : state.phase === 'rest'
+          ? 'Descanso. '
+          : '';
+    label = state.isRunning
+      ? `${context}Faltan ${formatTime(state.timeLeft)}. Toca para detener`
+      : `${context}Temporizador ${formatTime(state.timeLeft)}. Toca para iniciar`;
   }
   els.timer.setAttribute('aria-label', label);
 }
@@ -63,14 +71,13 @@ export function renderSeries(els, state) {
   els.series.innerHTML = '';
   for (let index = 1; index <= state.seriesCount; index++) {
     const button = document.createElement('button');
+    const completed = state.completed.has(index);
     button.className = 'serie-btn';
     button.textContent = index;
     button.dataset.serie = index;
-    button.setAttribute(
-      'aria-label',
-      `Serie ${index} ${state.completed.has(index) ? 'completada' : 'pendiente'}`,
-    );
-    if (state.completed.has(index)) {
+    button.setAttribute('aria-label', `Serie ${index}`);
+    button.setAttribute('aria-pressed', String(completed));
+    if (completed) {
       button.classList.add('completed');
     }
     els.series.appendChild(button);
@@ -119,13 +126,29 @@ export function updateSettingsHint(els, visible) {
 export function showModal(els, { title, message } = {}) {
   if (title) els.modalTitle.textContent = title;
   if (message) els.modalMsg.textContent = message;
-  els.modal.classList.add('open');
-  els.modalClose.focus();
+
+  if (typeof els.modal.showModal === 'function') {
+    if (!els.modal.open) els.modal.showModal();
+  } else {
+    els.modal.setAttribute('open', '');
+  }
+  document.body.classList.add('modal-open');
 }
 
 export function hideModal(els) {
-  els.modal.classList.remove('open');
-  els.timer.focus();
+  if (typeof els.modal.close === 'function' && els.modal.open) {
+    els.modal.close();
+  } else {
+    els.modal.removeAttribute('open');
+  }
+  document.body.classList.remove('modal-open');
+}
+
+export function announce(els, message) {
+  els.liveRegion.textContent = '';
+  window.setTimeout(() => {
+    els.liveRegion.textContent = message;
+  }, 30);
 }
 
 export function showToast(els, message, { undo = false } = {}) {
