@@ -1,12 +1,19 @@
 import { CIRCUMFERENCE } from './config.js';
 import { createTimer } from './core/timer.js';
+import {
+  clampDuration,
+  clampSeriesCount,
+  clampVolume,
+  nextTheme,
+} from './core/settings.js';
 import { loadSavedState, saveState } from './storage/settings-store.js';
 import { loadSession, saveSession } from './storage/session-store.js';
-import { initAudio, playBeep } from './platform/audio.js';
+import { initAudio, playChime } from './platform/audio.js';
 import { vibrate } from './platform/haptics.js';
 import * as ui from './ui/render.js';
 
 const els = {};
+const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
 let state = null;
 let timer = null;
 let frameId = null;
@@ -29,6 +36,24 @@ function syncView(force = false) {
   }
 
   ui.updateProgress(els, timer.ratio);
+}
+
+function applyTheme() {
+  ui.updateTheme(els, state, colorScheme.matches);
+}
+
+function hasProgress() {
+  return (
+    timer.running ||
+    state.completed.size > 0 ||
+    timer.remainingMs < timer.totalMs ||
+    timer.remainingMs <= 0
+  );
+}
+
+function updateSettingsHint() {
+  const pending = state.duration * 60000 !== timer.totalMs;
+  ui.updateSettingsHint(els, pending && hasProgress());
 }
 
 function scheduleFrame() {
@@ -60,6 +85,7 @@ function startTimer() {
   initAudio();
   syncView(true);
   saveSession(timer);
+  updateSettingsHint();
   scheduleFrame();
 }
 
@@ -69,6 +95,15 @@ function pauseTimer() {
   cancelFrame();
   syncView(true);
   saveSession(timer);
+  updateSettingsHint();
+}
+
+function resetTimerToSettings() {
+  timer.setDuration(state.duration * 60000);
+  cancelFrame();
+  syncView(true);
+  saveSession(timer);
+  updateSettingsHint();
 }
 
 function handleEnd({ restored = false } = {}) {
@@ -81,7 +116,7 @@ function handleEnd({ restored = false } = {}) {
   ui.setRunningVisual(els, false);
 
   if (!restored) {
-    if (state.sound) playBeep();
+    if (state.sound) playChime('set', state.volume);
     vibrate();
   }
 
@@ -90,33 +125,27 @@ function handleEnd({ restored = false } = {}) {
   if (restored) {
     // El aviso ya se ha mostrado: se deja el temporizador listo para repetir
     // y se persiste para no volver a avisar en la siguiente recarga.
-    timer.reset();
-    lastSecond = null;
-    lastRunning = null;
-    syncView(true);
+    resetTimerToSettings();
+  } else {
+    saveSession(timer);
   }
-
-  saveSession(timer);
 }
 
 function closeModal() {
   ui.hideModal(els);
   if (timer.remainingMs <= 0) {
-    timer.reset();
-    cancelFrame();
-    syncView(true);
-    saveSession(timer);
+    resetTimerToSettings();
   }
 }
 
 function resetAll() {
-  timer.pause();
   cancelFrame();
-  timer.reset();
+  timer.setDuration(state.duration * 60000);
   state.completed.clear();
   ui.renderSeries(els, state);
   syncView(true);
   saveSession(timer);
+  updateSettingsHint();
   saveState(state);
 }
 
@@ -133,15 +162,12 @@ function handleSerieClick(button) {
 
   if (state.completed.has(number)) {
     state.completed.delete(number);
-    timer.reset();
-    cancelFrame();
     button.classList.remove('completed');
-    syncView(true);
-    saveSession(timer);
+    resetTimerToSettings();
   } else {
     state.completed.add(number);
     button.classList.add('completed');
-    timer.reset();
+    timer.setDuration(state.duration * 60000);
     startTimer();
   }
 
@@ -153,54 +179,84 @@ function handleSerieClick(button) {
   saveState(state);
 }
 
-function toggleTheme() {
-  state.theme = state.theme === 'dark' ? 'light' : 'dark';
-  ui.updateTheme(els, state);
+function cycleTheme() {
+  state.theme = nextTheme(state.theme);
+  applyTheme();
   saveState(state);
 }
 
+function openSettings() {
+  els.settingsBtn.setAttribute('aria-expanded', 'true');
+  els.settingsPanel.inert = false;
+  els.settingsPanel.classList.add('open');
+  els.durationInput.focus();
+}
+
+function closeSettings() {
+  els.settingsBtn.setAttribute('aria-expanded', 'false');
+  els.settingsPanel.classList.remove('open');
+  els.settingsPanel.inert = true;
+}
+
 function toggleSettings() {
-  const isOpen = els.settingsBtn.getAttribute('aria-expanded') === 'true';
-  els.settingsBtn.setAttribute('aria-expanded', String(!isOpen));
-  els.settingsPanel.classList.toggle('open');
-  if (!isOpen) els.durationInput.focus();
+  if (els.settingsPanel.classList.contains('open')) {
+    closeSettings();
+  } else {
+    openSettings();
+  }
 }
 
 function applySettings() {
-  const newDuration = Math.max(1, parseInt(els.durationInput.value, 10) || 3);
-  const newCount = Math.max(1, Math.min(20, parseInt(els.seriesInput.value, 10) || 3));
-  let changed = false;
+  const previousDuration = state.duration;
+  const previousCount = state.seriesCount;
+  const previousVolume = state.volume;
+  const previousSound = state.sound;
 
-  if (newDuration !== state.duration) {
-    state.duration = newDuration;
+  const newDuration = clampDuration(els.durationInput.value, state.duration);
+  const newCount = clampSeriesCount(els.seriesInput.value, state.seriesCount);
+  const newVolume = clampVolume(Number(els.volumeInput.value) / 100, state.volume);
+  const newSound = els.soundToggle.checked;
+
+  state.duration = newDuration;
+  state.volume = newVolume;
+  state.sound = newSound;
+
+  if (newCount !== previousCount) {
+    state.seriesCount = newCount;
+    for (const number of [...state.completed]) {
+      if (number > newCount) state.completed.delete(number);
+    }
+    ui.renderSeries(els, state);
+  }
+
+  // La duración no se aplica en caliente si hay una sesión en curso: se usará
+  // al empezar la próxima serie, sin resetear el tiempo que está corriendo.
+  if (newDuration !== previousDuration && !hasProgress()) {
     timer.setDuration(newDuration * 60000);
     cancelFrame();
-    changed = true;
-  }
-
-  if (newCount !== state.seriesCount) {
-    state.seriesCount = newCount;
-    state.completed.clear();
-    ui.renderSeries(els, state);
-    changed = true;
-  }
-
-  state.sound = els.soundToggle.checked;
-  els.soundBtn.textContent = state.sound ? '🔊' : '🔇';
-
-  if (changed) {
     syncView(true);
     saveSession(timer);
   }
 
+  if (newSound && (!previousSound || newVolume !== previousVolume)) {
+    initAudio();
+    playChime('set', newVolume);
+  }
+
+  ui.syncSettingsUI(els, state);
+  updateSettingsHint();
   saveState(state);
 }
 
 function toggleSound() {
   state.sound = !state.sound;
-  els.soundToggle.checked = state.sound;
-  els.soundBtn.textContent = state.sound ? '🔊' : '🔇';
+  ui.syncSettingsUI(els, state);
   saveState(state);
+
+  if (state.sound) {
+    initAudio();
+    playChime('set', state.volume);
+  }
 }
 
 function resync() {
@@ -230,9 +286,16 @@ function onVisibilityChange() {
 }
 
 function onKeyDown(event) {
-  if (event.key === 'Escape' && els.modal.classList.contains('open')) {
-    closeModal();
-    return;
+  if (event.key === 'Escape') {
+    if (els.modal.classList.contains('open')) {
+      closeModal();
+      return;
+    }
+    if (els.settingsPanel.classList.contains('open')) {
+      closeSettings();
+      els.settingsBtn.focus();
+      return;
+    }
   }
   if (event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space') {
     if (event.target.tagName === 'INPUT') return;
@@ -244,16 +307,25 @@ function onKeyDown(event) {
 function bindEvents() {
   els.timer.addEventListener('click', handleTimerClick);
   els.resetBtn.addEventListener('click', resetAll);
-  els.themeBtn.addEventListener('click', toggleTheme);
+  els.themeBtn.addEventListener('click', cycleTheme);
   els.settingsBtn.addEventListener('click', toggleSettings);
   els.soundBtn.addEventListener('click', toggleSound);
   els.modalClose.addEventListener('click', closeModal);
   els.modal.addEventListener('click', (event) => {
     if (event.target === els.modal) closeModal();
   });
+  document.addEventListener('click', (event) => {
+    if (!els.settingsPanel.classList.contains('open')) return;
+    if (els.settingsPanel.contains(event.target) || els.settingsBtn.contains(event.target)) return;
+    closeSettings();
+  });
   els.durationInput.addEventListener('change', applySettings);
   els.seriesInput.addEventListener('change', applySettings);
   els.soundToggle.addEventListener('change', applySettings);
+  els.volumeInput.addEventListener('input', () => {
+    ui.updateVolumeLabel(els, Number(els.volumeInput.value));
+  });
+  els.volumeInput.addEventListener('change', applySettings);
   els.series.addEventListener('click', (event) => {
     const button = event.target.closest('.serie-btn');
     if (button && els.series.contains(button)) handleSerieClick(button);
@@ -261,6 +333,9 @@ function bindEvents() {
   document.addEventListener('keydown', onKeyDown);
   document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('pageshow', resync);
+  colorScheme.addEventListener('change', () => {
+    if (state && state.theme === 'auto') applyTheme();
+  });
 }
 
 function cacheElements() {
@@ -272,6 +347,9 @@ function cacheElements() {
   els.durationInput = document.getElementById('durationInput');
   els.seriesInput = document.getElementById('seriesInput');
   els.soundToggle = document.getElementById('soundToggle');
+  els.volumeInput = document.getElementById('volumeInput');
+  els.volumeValue = document.getElementById('volumeValue');
+  els.settingsHint = document.getElementById('settingsHint');
   els.soundBtn = document.getElementById('soundBtn');
   els.modal = document.getElementById('modal');
   els.modalClose = document.getElementById('modalClose');
@@ -289,8 +367,9 @@ function init() {
     duration: saved.duration,
     seriesCount: saved.seriesCount,
     sound: saved.sound,
+    volume: saved.volume,
     theme: saved.theme,
-    completed: new Set(saved.completed || []),
+    completed: new Set(saved.completed),
     totalTime: saved.duration * 60,
     timeLeft: saved.duration * 60,
     isRunning: false,
@@ -304,10 +383,11 @@ function init() {
     timer.setDuration(saved.duration * 60000);
   }
 
-  ui.updateTheme(els, state);
+  applyTheme();
   ui.renderSeries(els, state);
   ui.syncSettingsUI(els, state);
   syncView(true);
+  updateSettingsHint();
   bindEvents();
 
   if (!restored) return;
@@ -324,9 +404,7 @@ function init() {
   }
 
   if (timer.remainingMs <= 0) {
-    timer.reset();
-    syncView(true);
-    saveSession(timer);
+    resetTimerToSettings();
   }
 }
 

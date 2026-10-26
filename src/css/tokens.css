@@ -1,5 +1,6 @@
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg: #1a1a2e;
   --panel: #16213e;
   --panel-hover: #1a2744;
@@ -13,6 +14,7 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --bg: #eef0f5;
   --panel: #fff;
   --panel-hover: #f5f6fa;

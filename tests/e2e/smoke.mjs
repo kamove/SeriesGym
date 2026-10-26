@@ -199,6 +199,11 @@ async function run() {
 
     await browser.send('Page.enable', {}, sessionId);
     await browser.send('Runtime.enable', {}, sessionId);
+    await browser.send(
+      'Emulation.setEmulatedMedia',
+      { features: [{ name: 'prefers-color-scheme', value: 'dark' }] },
+      sessionId,
+    );
 
     const load = async () => {
       await browser.send('Page.navigate', { url }, sessionId);
@@ -253,6 +258,7 @@ async function run() {
       await evaluate(browser, sessionId, 'document.documentElement.dataset.theme'),
       'dark',
     );
+    assert.equal(await textOf(browser, sessionId, '#themeBtn'), '🌗');
 
     await browser.send(
       'Emulation.setDeviceMetricsOverride',
@@ -350,12 +356,60 @@ async function run() {
     await click(browser, sessionId, '#themeBtn');
     assert.equal(
       await evaluate(browser, sessionId, 'document.documentElement.dataset.theme'),
+      'dark',
+    );
+    assert.equal(await textOf(browser, sessionId, '#themeBtn'), '🌙');
+
+    await click(browser, sessionId, '#themeBtn');
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.documentElement.dataset.theme'),
       'light',
+    );
+    assert.equal(await textOf(browser, sessionId, '#themeBtn'), '☀️');
+
+    await click(browser, sessionId, '#themeBtn');
+    assert.equal(await textOf(browser, sessionId, '#themeBtn'), '🌗');
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.documentElement.dataset.theme'),
+      'dark',
+    );
+
+    await browser.send(
+      'Emulation.setEmulatedMedia',
+      { features: [{ name: 'prefers-color-scheme', value: 'light' }] },
+      sessionId,
+    );
+    await waitFor(
+      async () =>
+        (await evaluate(browser, sessionId, 'document.documentElement.dataset.theme')) ===
+        'light',
+      { message: 'el tema automático no siguió al sistema' },
+    );
+    await browser.send(
+      'Emulation.setEmulatedMedia',
+      { features: [{ name: 'prefers-color-scheme', value: 'dark' }] },
+      sessionId,
     );
 
     await click(browser, sessionId, '#soundBtn');
     assert.equal(await textOf(browser, sessionId, '#soundBtn'), '🔇');
-    console.log('✓ Tema y sonido conmutan');
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.getElementById("soundToggle").checked'),
+      false,
+    );
+
+    await evaluate(
+      browser,
+      sessionId,
+      `(() => {
+        const input = document.getElementById('volumeInput');
+        input.value = '40';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`,
+    );
+    assert.equal(await textOf(browser, sessionId, '#volumeValue'), '40%');
+    console.log('✓ Tema automático, sonido y volumen');
 
     await waitFor(async () => (await textOf(browser, sessionId, '#timer')) === '01:59', {
       message: 'la cuenta atrás no avanzó',
@@ -381,9 +435,10 @@ async function run() {
     );
     assert.equal(
       await evaluate(browser, sessionId, 'document.documentElement.dataset.theme'),
-      'light',
+      'dark',
     );
     assert.equal(await textOf(browser, sessionId, '#soundBtn'), '🔇');
+    assert.equal(await textOf(browser, sessionId, '#volumeValue'), '40%');
     assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 1 de 3');
     assert.equal(
       await evaluate(
@@ -451,6 +506,84 @@ async function run() {
     );
     assert.equal(await textOf(browser, sessionId, '#timer'), '02:00');
 
+    await click(browser, sessionId, '#settingsBtn');
+    await evaluate(
+      browser,
+      sessionId,
+      `(() => {
+        const input = document.getElementById('durationInput');
+        input.value = '3';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`,
+    );
+    assert.equal(await textOf(browser, sessionId, '#timer'), '02:00');
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.getElementById("settingsHint").hidden'),
+      false,
+    );
+    console.log('✓ Cambiar la duración con una sesión en curso no reinicia');
+
+    await click(browser, sessionId, '[data-serie="3"]');
+    assert.equal(await textOf(browser, sessionId, '#timer'), '03:00');
+    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 2 de 3');
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.getElementById("settingsHint").hidden'),
+      true,
+    );
+
+    await waitFor(async () => (await textOf(browser, sessionId, '#timer')) === '02:59', {
+      message: 'la cuenta atrás no avanzó',
+    });
+    await click(browser, sessionId, '#timer');
+    const pausedBeforeChange = await textOf(browser, sessionId, '#timer');
+
+    await evaluate(
+      browser,
+      sessionId,
+      `(() => {
+        const input = document.getElementById('seriesInput');
+        input.value = '2';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`,
+    );
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.querySelectorAll(".serie-btn").length'),
+      2,
+    );
+    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 1 de 2');
+    assert.equal(await textOf(browser, sessionId, '#timer'), pausedBeforeChange);
+
+    await evaluate(
+      browser,
+      sessionId,
+      `(() => {
+        const input = document.getElementById('durationInput');
+        input.value = '4';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`,
+    );
+    assert.equal(await textOf(browser, sessionId, '#timer'), pausedBeforeChange);
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.getElementById("settingsHint").hidden'),
+      false,
+    );
+
+    await click(browser, sessionId, '#resetBtn');
+    assert.equal(await textOf(browser, sessionId, '#timer'), '04:00');
+    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), '');
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.getElementById("settingsHint").hidden'),
+      true,
+    );
+    console.log('✓ Series y duración se aplican sin perder progreso');
+
+    await reload();
+    assert.equal(await textOf(browser, sessionId, '#timer'), '04:00');
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.querySelectorAll(".serie-btn").length'),
+      2,
+    );
+
     const errors = browser.consoleErrors(sessionId);
     assert.deepEqual(
       errors.map((error) => error.params?.exceptionDetails?.text ?? error.method),
@@ -459,7 +592,7 @@ async function run() {
     );
     console.log('✓ Sin errores en consola');
 
-    console.log('\nE2E de humo: 11 comprobaciones OK');
+    console.log('\nE2E de humo: 13 comprobaciones OK');
   } finally {
     if (browser) {
       try {

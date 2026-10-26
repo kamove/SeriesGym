@@ -6,7 +6,7 @@ Hoja de ruta para convertir el temporizador actual (un único `index.html` de ~4
 
 Cada fase es un PR independiente y desplegable: al final de cada una la app funciona y está publicada.
 
-> **Estado:** Fase 0 ✅ · Fase 1 ✅ · Fase 2 pendiente.
+> **Estado:** Fase 0 ✅ · Fase 1 ✅ · Fase 2 ✅ · Fase 3 pendiente.
 
 ---
 
@@ -145,13 +145,13 @@ running(work) ──serie completada──► rest | next work | done
 
 ## Fase 2 — Ajustes sólidos, temas y sonido (PR 3)
 
-- [ ] Validación central en `core/settings.js`: duración 1–99 min, series 1–20, volumen 0–1; saneo de datos corruptos y migración por `version`.
-- [ ] Nunca resetear en silencio: con sesión activa, aplicar al siguiente ciclo o pedir confirmación.
-- [ ] Tema de 3 estados `auto | dark | light`, respetando `prefers-color-scheme` y sus cambios.
-- [ ] Panel de ajustes con animación por altura real, cierre con Escape y clic fuera; sin recortes.
-- [ ] Sonido: desbloqueo de `AudioContext` en el primer gesto, volumen, chimes distintos (serie, descanso, entrenamiento, 3-2-1).
-- [ ] Botón de sonido y toggle unificados en una sola fuente de verdad.
-- [ ] Tests de validación, migración y prioridad de tema.
+- [x] Validación central en `core/settings.js`: duración 1–99 min, series 1–20, volumen 0–1; saneo de datos corruptos y migración por `version`.
+- [x] Nunca resetear en silencio: con sesión activa, aplicar al siguiente ciclo o pedir confirmación.
+- [x] Tema de 3 estados `auto | dark | light`, respetando `prefers-color-scheme` y sus cambios.
+- [x] Panel de ajustes con animación por altura real, cierre con Escape y clic fuera; sin recortes.
+- [x] Sonido: desbloqueo de `AudioContext` en el primer gesto, volumen, chimes distintos (serie, descanso, entrenamiento, 3-2-1).
+- [x] Botón de sonido y toggle unificados en una sola fuente de verdad.
+- [x] Tests de validación, migración y prioridad de tema.
 
 **Criterio de aceptación:** ajustes inválidos no rompen la app; no hay resets involuntarios; el tema `auto` sigue al sistema; el sonido funciona tras el primer toque en iOS/Android.
 

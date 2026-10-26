@@ -1,25 +1,38 @@
-import { DEFAULT_SETTINGS, STORAGE_KEY } from '../config.js';
+import { STORAGE_KEY } from '../config.js';
+import { normalizeSettings, SETTINGS_VERSION } from '../core/settings.js';
 
-function normalizeSaved(saved) {
-  return {
-    theme: saved.theme || DEFAULT_SETTINGS.theme,
-    sound: saved.sound !== false,
-    duration: saved.duration || DEFAULT_SETTINGS.duration,
-    seriesCount: saved.seriesCount || DEFAULT_SETTINGS.seriesCount,
-    completed: saved.completed || [],
-  };
+function sanitizeCompleted(value, seriesCount) {
+  if (!Array.isArray(value)) return [];
+  const completed = new Set();
+  for (const item of value) {
+    const number = Number(item);
+    if (Number.isInteger(number) && number >= 1 && number <= seriesCount) {
+      completed.add(number);
+    }
+  }
+  return [...completed].sort((a, b) => a - b);
 }
 
 export function loadSavedState() {
+  let raw = {};
+
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      return normalizeSaved(JSON.parse(raw));
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        raw = parsed;
+      }
     }
   } catch (error) {
     // Datos corruptos o localStorage no disponible: usar valores por defecto.
   }
-  return { ...DEFAULT_SETTINGS, completed: [] };
+
+  const settings = normalizeSettings(raw);
+  return {
+    ...settings,
+    completed: sanitizeCompleted(raw.completed, settings.seriesCount),
+  };
 }
 
 export function saveState(state) {
@@ -27,8 +40,10 @@ export function saveState(state) {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
+        version: SETTINGS_VERSION,
         theme: state.theme,
         sound: state.sound,
+        volume: state.volume,
         duration: state.duration,
         seriesCount: state.seriesCount,
         completed: Array.from(state.completed),

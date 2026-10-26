@@ -12,10 +12,12 @@ Al tocar el temporizador empieza la cuenta atrás; al marcar una serie, el tiemp
 - **Cuenta atrás exacta** basada en marcas de tiempo: no se desvía al cambiar de pestaña ni al bloquear el móvil
 - **Sesión recuperable**: al recargar se conserva el tiempo restante, si estaba en marcha y las series completadas
 - Al terminar, queda listo para volver a empezar con un toque
+- **Ajustes validados**: duración 1–99 min, 1–20 series y datos antiguos migrados sin romperse
+- Cambiar la duración con una serie en curso **no reinicia el tiempo**: se aplica al empezar la siguiente
+- Tema automático (sigue al sistema), oscuro o claro; sonido con volumen regulable y avisos distintos
 - Botones de serie dinámicos (1–20) para marcar progreso
 - Reinicio automático al marcar una serie
 - Aviso al finalizar: sonido, vibración y notificación en pantalla
-- Tema claro/oscuro, sonido y ajustes persistentes
 - Diseño responsive con soporte de safe areas
 - Accesible: etiquetas ARIA, foco visible y navegación por teclado
 

@@ -63,22 +63,32 @@ body {
 }
 
 .settings-panel {
-  max-height: 0;
+  display: grid;
+  grid-template-rows: 0fr;
   overflow: hidden;
-  transition: max-height 0.3s ease, margin 0.3s ease, padding 0.3s ease;
-  background: var(--panel);
+  transition: grid-template-rows 0.3s ease, margin-bottom 0.3s ease, background 0.3s,
+    border-color 0.2s;
+  background: transparent;
   border-radius: 12px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   margin-bottom: 0;
-  padding: 0 1rem;
-  visibility: hidden;
 }
 
 .settings-panel.open {
-  max-height: 300px;
+  grid-template-rows: 1fr;
   margin-bottom: 1.5rem;
+  background: var(--panel);
+  border-color: var(--border);
+}
+
+.settings-panel-inner {
+  overflow: hidden;
+  padding: 0 1rem;
+  transition: padding 0.3s ease;
+}
+
+.settings-panel.open .settings-panel-inner {
   padding: 1rem;
-  visibility: visible;
 }
 
 .setting-row {
@@ -152,6 +162,37 @@ body {
 
 .toggle-wrap input:checked + .toggle-slider::before {
   transform: translateX(20px);
+}
+
+.volume-control {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.volume-control input[type="range"] {
+  width: 110px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.volume-control input[type="range"]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.volume-control output {
+  min-width: 2.6rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.settings-hint {
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+  color: var(--primary);
+  text-align: left;
 }
 
 .controls {

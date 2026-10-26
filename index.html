@@ -16,25 +16,35 @@
 <header class="header">
   <div class="header-actions">
     <button id="themeBtn" class="icon-btn" aria-label="Cambiar tema">🌙</button>
-    <button id="settingsBtn" class="icon-btn" aria-label="Ajustes" aria-expanded="false">⚙️</button>
+    <button id="settingsBtn" class="icon-btn" aria-label="Ajustes" aria-expanded="false" aria-controls="settingsPanel">⚙️</button>
   </div>
 </header>
 
-<div id="settingsPanel" class="settings-panel" role="region" aria-label="Ajustes">
-  <div class="setting-row">
-    <label for="durationInput">Duración (min)</label>
-    <input type="number" id="durationInput" min="1" max="99" value="3">
-  </div>
-  <div class="setting-row">
-    <label for="seriesInput">Series</label>
-    <input type="number" id="seriesInput" min="1" max="20" value="3">
-  </div>
-  <div class="setting-row">
-    <label for="soundToggle">Sonido</label>
-    <div class="toggle-wrap">
-      <input type="checkbox" id="soundToggle" checked>
-      <span class="toggle-slider"></span>
+<div id="settingsPanel" class="settings-panel" role="region" aria-label="Ajustes" inert>
+  <div class="settings-panel-inner">
+    <div class="setting-row">
+      <label for="durationInput">Duración (min)</label>
+      <input type="number" id="durationInput" min="1" max="99" value="3">
     </div>
+    <div class="setting-row">
+      <label for="seriesInput">Series</label>
+      <input type="number" id="seriesInput" min="1" max="20" value="3">
+    </div>
+    <div class="setting-row">
+      <label for="soundToggle">Sonido</label>
+      <div class="toggle-wrap">
+        <input type="checkbox" id="soundToggle" checked>
+        <span class="toggle-slider"></span>
+      </div>
+    </div>
+    <div class="setting-row">
+      <label for="volumeInput">Volumen</label>
+      <div class="volume-control">
+        <input type="range" id="volumeInput" min="0" max="100" step="1" value="70">
+        <output id="volumeValue" for="volumeInput">70%</output>
+      </div>
+    </div>
+    <p id="settingsHint" class="settings-hint" role="status" hidden>Se aplicará al empezar la próxima serie.</p>
   </div>
 </div>
 
