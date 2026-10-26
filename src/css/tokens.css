@@ -11,6 +11,8 @@
   --success: #2ecc71;
   --border: #444;
   --glow: rgba(52, 152, 219, 0.4);
+  --rest: #f39c12;
+  --glow-rest: rgba(243, 156, 18, 0.35);
 }
 
 [data-theme="light"] {
@@ -25,4 +27,6 @@
   --success: #27ae60;
   --border: #d1d5db;
   --glow: rgba(41, 128, 185, 0.3);
+  --rest: #d68910;
+  --glow-rest: rgba(214, 137, 16, 0.28);
 }

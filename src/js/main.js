@@ -1,7 +1,9 @@
 import { CIRCUMFERENCE } from './config.js';
 import { createTimer } from './core/timer.js';
+import { createWorkout } from './core/workout.js';
 import {
   clampDuration,
+  clampRestSeconds,
   clampSeriesCount,
   clampVolume,
   nextTheme,
@@ -16,14 +18,24 @@ const els = {};
 const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
 let state = null;
 let timer = null;
+let workout = null;
 let frameId = null;
 let lastSecond = null;
 let lastRunning = null;
+let lastPhaseKey = null;
+let lastCountdownSecond = null;
+let toastTimeout = null;
+let undoSnapshot = null;
 
 function syncView(force = false) {
   const seconds = Math.ceil(timer.remainingMs / 1000);
   const isRunning = timer.running;
+  const phase = workout.phase;
 
+  state.phase = phase;
+  state.seriesIndex = workout.seriesIndex;
+  state.seriesCount = workout.config.seriesCount;
+  state.completed = workout.completed;
   state.totalTime = timer.totalMs / 1000;
   state.timeLeft = seconds;
   state.isRunning = isRunning;
@@ -35,25 +47,29 @@ function syncView(force = false) {
     ui.setRunningVisual(els, isRunning);
   }
 
+  const phaseKey = `${phase}|${state.seriesIndex}|${state.seriesCount}`;
+  if (force || phaseKey !== lastPhaseKey) {
+    lastPhaseKey = phaseKey;
+    ui.updatePhase(els, state);
+  }
+
   ui.updateProgress(els, timer.ratio);
+
+  if (phase === 'countdown' && seconds > 0 && seconds !== lastCountdownSecond) {
+    lastCountdownSecond = seconds;
+    if (state.sound) playChime('countdown', state.volume);
+  } else if (phase !== 'countdown') {
+    lastCountdownSecond = null;
+  }
 }
 
 function applyTheme() {
   ui.updateTheme(els, state, colorScheme.matches);
 }
 
-function hasProgress() {
-  return (
-    timer.running ||
-    state.completed.size > 0 ||
-    timer.remainingMs < timer.totalMs ||
-    timer.remainingMs <= 0
-  );
-}
-
 function updateSettingsHint() {
-  const pending = state.duration * 60000 !== timer.totalMs;
-  ui.updateSettingsHint(els, pending && hasProgress());
+  const pending = workout.phase === 'work' && timer.totalMs !== workout.config.workMs;
+  ui.updateSettingsHint(els, pending);
 }
 
 function scheduleFrame() {
@@ -69,84 +85,113 @@ function cancelFrame() {
   }
 }
 
+function showToast(message, { duration = 2500, undo = false } = {}) {
+  clearTimeout(toastTimeout);
+  if (!undo) undoSnapshot = null;
+  ui.showToast(els, message, { undo });
+  toastTimeout = setTimeout(() => {
+    ui.hideToast(els);
+    if (undo) undoSnapshot = null;
+  }, duration);
+}
+
+function clearUndo() {
+  undoSnapshot = null;
+  clearTimeout(toastTimeout);
+  ui.hideToast(els);
+}
+
+function hasRestStarted(events) {
+  return events.some((event) => event.type === 'rest-start');
+}
+
+function handleEvents(events, { silent = false } = {}) {
+  for (const event of events) {
+    switch (event.type) {
+      case 'series-complete': {
+        if (event.allDone) break;
+        if (!silent) {
+          if (state.sound) playChime('set', state.volume);
+          vibrate();
+        }
+        if (!hasRestStarted(events)) {
+          ui.showModal(els, {
+            title: `¡Serie ${event.seriesIndex} completada!`,
+            message: `Prepara la serie ${workout.seriesIndex}.`,
+          });
+        }
+        break;
+      }
+      case 'rest-end': {
+        if (!silent && state.sound) playChime('rest', state.volume);
+        if (event.autoStarted) {
+          showToast('Descanso terminado');
+        } else if (event.nextSeries) {
+          ui.showModal(els, {
+            title: 'Descanso terminado',
+            message: `Toca para empezar la serie ${event.nextSeries}.`,
+          });
+        }
+        break;
+      }
+      case 'workout-complete': {
+        if (!silent) {
+          if (state.sound) playChime('complete', state.volume);
+          vibrate();
+        }
+        ui.showModal(els, {
+          title: '¡Entrenamiento completado!',
+          message: `Has completado las ${workout.config.seriesCount} series.`,
+        });
+        break;
+      }
+      default:
+        break;
+    }
+  }
+}
+
+function afterTransition(events, { silent = false } = {}) {
+  handleEvents(events, { silent });
+  ui.renderSeries(els, state);
+  syncView(true);
+  saveSession(workout);
+  updateSettingsHint();
+
+  if (timer.running) {
+    scheduleFrame();
+  } else {
+    cancelFrame();
+  }
+}
+
 function frameLoop() {
   frameId = null;
-  const result = timer.tick();
+  const result = workout.tick();
+
   if (result.justEnded) {
-    handleEnd();
+    afterTransition(result.events);
     return;
   }
+
   syncView();
   if (timer.running) scheduleFrame();
 }
 
 function startTimer() {
-  if (!timer.start()) return;
+  clearUndo();
+  const events = workout.start();
+  if (!timer.running) return;
+
   initAudio();
-  syncView(true);
-  saveSession(timer);
-  updateSettingsHint();
-  scheduleFrame();
+  afterTransition(events);
 }
 
 function pauseTimer() {
-  if (!timer.running) return;
-  timer.pause();
+  workout.pause();
   cancelFrame();
   syncView(true);
-  saveSession(timer);
-  updateSettingsHint();
-}
-
-function resetTimerToSettings() {
-  timer.setDuration(state.duration * 60000);
-  cancelFrame();
-  syncView(true);
-  saveSession(timer);
-  updateSettingsHint();
-}
-
-function handleEnd({ restored = false } = {}) {
-  lastSecond = 0;
-  lastRunning = false;
-  state.timeLeft = 0;
-  state.isRunning = false;
-  ui.updateDisplay(els, state);
-  ui.updateProgress(els, 0);
-  ui.setRunningVisual(els, false);
-
-  if (!restored) {
-    if (state.sound) playChime('set', state.volume);
-    vibrate();
-  }
-
-  ui.showModal(els);
-
-  if (restored) {
-    // El aviso ya se ha mostrado: se deja el temporizador listo para repetir
-    // y se persiste para no volver a avisar en la siguiente recarga.
-    resetTimerToSettings();
-  } else {
-    saveSession(timer);
-  }
-}
-
-function closeModal() {
-  ui.hideModal(els);
-  if (timer.remainingMs <= 0) {
-    resetTimerToSettings();
-  }
-}
-
-function resetAll() {
-  cancelFrame();
-  timer.setDuration(state.duration * 60000);
-  state.completed.clear();
-  ui.renderSeries(els, state);
-  syncView(true);
-  saveSession(timer);
-  updateSettingsHint();
-  saveState(state);
+  saveSession(workout);
 }
 
 function handleTimerClick() {
@@ -157,25 +202,40 @@ function handleTimerClick() {
   }
 }
 
+function skipPhase() {
+  clearUndo();
+  const events = workout.skip();
+  afterTransition(events);
+}
+
+function resetAll() {
+  clearUndo();
+  cancelFrame();
+  undoSnapshot = workout.snapshot();
+  afterTransition(workout.reset(), { silent: true });
+  saveState(state);
+  showToast('Entrenamiento reiniciado', { duration: 5000, undo: true });
+}
+
+function undoReset() {
+  if (!undoSnapshot) return;
+  clearTimeout(toastTimeout);
+  workout.restore(undoSnapshot);
+  undoSnapshot = null;
+  ui.hideToast(els);
+  ui.renderSeries(els, state);
+  syncView(true);
+  saveSession(workout);
+  saveState(state);
+  updateSettingsHint();
+  if (timer.running) scheduleFrame();
+}
+
 function handleSerieClick(button) {
+  clearUndo();
   const number = Number(button.dataset.serie);
-
-  if (state.completed.has(number)) {
-    state.completed.delete(number);
-    button.classList.remove('completed');
-    resetTimerToSettings();
-  } else {
-    state.completed.add(number);
-    button.classList.add('completed');
-    timer.setDuration(state.duration * 60000);
-    startTimer();
-  }
-
-  button.setAttribute(
-    'aria-label',
-    `Serie ${number} ${state.completed.has(number) ? 'completada' : 'pendiente'}`,
-  );
-  ui.updateSeriesInfo(els, state);
+  const events = workout.markSeries(number);
+  afterTransition(events);
   saveState(state);
 }
 
@@ -207,45 +267,42 @@ function toggleSettings() {
 }
 
 function applySettings() {
-  const previousDuration = state.duration;
-  const previousCount = state.seriesCount;
   const previousVolume = state.volume;
   const previousSound = state.sound;
 
-  const newDuration = clampDuration(els.durationInput.value, state.duration);
-  const newCount = clampSeriesCount(els.seriesInput.value, state.seriesCount);
+  const config = {
+    workMs: clampDuration(els.durationInput.value, state.duration) * 60000,
+    restMs: clampRestSeconds(els.restInput.value, state.restSeconds) * 1000,
+    seriesCount: clampSeriesCount(els.seriesInput.value, state.seriesCount),
+    restEnabled: els.restToggle.checked,
+    autoAdvance: els.autoAdvanceToggle.checked,
+    countdownEnabled: els.countdownToggle.checked,
+  };
   const newVolume = clampVolume(Number(els.volumeInput.value) / 100, state.volume);
   const newSound = els.soundToggle.checked;
 
-  state.duration = newDuration;
+  state.duration = config.workMs / 60000;
+  state.restSeconds = config.restMs / 1000;
+  state.seriesCount = config.seriesCount;
+  state.restEnabled = config.restEnabled;
+  state.autoAdvance = config.autoAdvance;
+  state.countdownEnabled = config.countdownEnabled;
   state.volume = newVolume;
   state.sound = newSound;
 
-  if (newCount !== previousCount) {
-    state.seriesCount = newCount;
-    for (const number of [...state.completed]) {
-      if (number > newCount) state.completed.delete(number);
-    }
-    ui.renderSeries(els, state);
-  }
-
-  // La duración no se aplica en caliente si hay una sesión en curso: se usará
-  // al empezar la próxima serie, sin resetear el tiempo que está corriendo.
-  if (newDuration !== previousDuration && !hasProgress()) {
-    timer.setDuration(newDuration * 60000);
-    cancelFrame();
-    syncView(true);
-    saveSession(timer);
-  }
+  workout.setConfig(config);
+  ui.renderSeries(els, state);
 
   if (newSound && (!previousSound || newVolume !== previousVolume)) {
     initAudio();
     playChime('set', newVolume);
   }
 
+  syncView(true);
   ui.syncSettingsUI(els, state);
   updateSettingsHint();
   saveState(state);
+  saveSession(workout);
 }
 
 function toggleSound() {
@@ -260,16 +317,16 @@ function toggleSound() {
 }
 
 function resync() {
-  if (!timer) return;
+  if (!workout) return;
 
   if (!timer.running) {
     syncView(true);
     return;
   }
 
-  const result = timer.tick();
+  const result = workout.tick();
   if (result.justEnded) {
-    handleEnd();
+    afterTransition(result.events);
     return;
   }
 
@@ -281,7 +338,7 @@ function onVisibilityChange() {
   if (document.visibilityState === 'visible') {
     resync();
   } else {
-    saveSession(timer);
+    saveSession(workout);
   }
 }
 
@@ -297,16 +354,27 @@ function onKeyDown(event) {
       return;
     }
   }
+
+  const tag = event.target.tagName;
+  if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA') {
+    return;
+  }
+
   if (event.key === ' ' || event.key === 'Spacebar' || event.key === 'Space') {
-    if (event.target.tagName === 'INPUT') return;
     event.preventDefault();
     handleTimerClick();
   }
 }
 
+function closeModal() {
+  ui.hideModal(els);
+}
+
 function bindEvents() {
   els.timer.addEventListener('click', handleTimerClick);
   els.resetBtn.addEventListener('click', resetAll);
+  els.skipBtn.addEventListener('click', skipPhase);
+  els.undoBtn.addEventListener('click', undoReset);
   els.themeBtn.addEventListener('click', cycleTheme);
   els.settingsBtn.addEventListener('click', toggleSettings);
   els.soundBtn.addEventListener('click', toggleSound);
@@ -319,9 +387,17 @@ function bindEvents() {
     if (els.settingsPanel.contains(event.target) || els.settingsBtn.contains(event.target)) return;
     closeSettings();
   });
-  els.durationInput.addEventListener('change', applySettings);
-  els.seriesInput.addEventListener('change', applySettings);
-  els.soundToggle.addEventListener('change', applySettings);
+  for (const input of [
+    els.durationInput,
+    els.seriesInput,
+    els.restInput,
+    els.restToggle,
+    els.autoAdvanceToggle,
+    els.countdownToggle,
+    els.soundToggle,
+  ]) {
+    input.addEventListener('change', applySettings);
+  }
   els.volumeInput.addEventListener('input', () => {
     ui.updateVolumeLabel(els, Number(els.volumeInput.value));
   });
@@ -341,20 +417,31 @@ function bindEvents() {
 function cacheElements() {
   els.timer = document.getElementById('timer');
   els.resetBtn = document.getElementById('resetBtn');
+  els.skipBtn = document.getElementById('skipBtn');
   els.themeBtn = document.getElementById('themeBtn');
   els.settingsBtn = document.getElementById('settingsBtn');
   els.settingsPanel = document.getElementById('settingsPanel');
   els.durationInput = document.getElementById('durationInput');
   els.seriesInput = document.getElementById('seriesInput');
+  els.restInput = document.getElementById('restInput');
+  els.restToggle = document.getElementById('restToggle');
+  els.autoAdvanceToggle = document.getElementById('autoAdvanceToggle');
+  els.countdownToggle = document.getElementById('countdownToggle');
   els.soundToggle = document.getElementById('soundToggle');
   els.volumeInput = document.getElementById('volumeInput');
   els.volumeValue = document.getElementById('volumeValue');
   els.settingsHint = document.getElementById('settingsHint');
   els.soundBtn = document.getElementById('soundBtn');
   els.modal = document.getElementById('modal');
+  els.modalTitle = document.getElementById('modalTitle');
+  els.modalMsg = document.getElementById('modalMsg');
   els.modalClose = document.getElementById('modalClose');
+  els.toast = document.getElementById('toast');
+  els.toastMsg = document.getElementById('toastMsg');
+  els.undoBtn = document.getElementById('undoBtn');
   els.series = document.getElementById('seriesButtons');
   els.seriesInfo = document.getElementById('seriesInfo');
+  els.phaseBadge = document.getElementById('phaseBadge');
   els.progressFill = document.getElementById('progressFill');
 }
 
@@ -366,6 +453,10 @@ function init() {
   state = {
     duration: saved.duration,
     seriesCount: saved.seriesCount,
+    restEnabled: saved.restEnabled,
+    restSeconds: saved.restSeconds,
+    autoAdvance: saved.autoAdvance,
+    countdownEnabled: saved.countdownEnabled,
     sound: saved.sound,
     volume: saved.volume,
     theme: saved.theme,
@@ -373,39 +464,42 @@ function init() {
     totalTime: saved.duration * 60,
     timeLeft: saved.duration * 60,
     isRunning: false,
+    phase: 'idle',
+    seriesIndex: 0,
   };
 
   timer = createTimer(() => Date.now());
+  const config = {
+    workMs: state.duration * 60000,
+    restMs: state.restSeconds * 1000,
+    seriesCount: state.seriesCount,
+    restEnabled: state.restEnabled,
+    autoAdvance: state.autoAdvance,
+    countdownEnabled: state.countdownEnabled,
+  };
+  workout = createWorkout({ timer, config });
+
   const restored = loadSession();
   if (restored) {
-    timer.load(restored);
-  } else {
-    timer.setDuration(saved.duration * 60000);
+    // Las sesiones antiguas no guardaban las series completadas: se recuperan
+    // de los ajustes para no perder el progreso al actualizar.
+    workout.restore({ ...restored, completed: restored.completed ?? saved.completed });
+    // Si la sesión quedó en reposo, adopta la duración actual de los ajustes.
+    workout.setConfig(config);
   }
 
   applyTheme();
-  ui.renderSeries(els, state);
   ui.syncSettingsUI(els, state);
   syncView(true);
+  ui.renderSeries(els, state);
   updateSettingsHint();
   bindEvents();
 
   if (!restored) return;
 
-  if (timer.running) {
-    const result = timer.tick();
-    if (result.justEnded) {
-      handleEnd({ restored: true });
-    } else {
-      syncView(true);
-      scheduleFrame();
-    }
-    return;
-  }
-
-  if (timer.remainingMs <= 0) {
-    resetTimerToSettings();
-  }
+  // Procesa lo que ocurrió mientras la app estaba cerrada (una sola vez).
+  const result = workout.tick();
+  afterTransition(result.events, { silent: true });
 }
 
 init();

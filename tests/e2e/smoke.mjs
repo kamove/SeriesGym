@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SESSION_KEY, SESSION_VERSION } from '../../src/js/config.js';
+import { SESSION_KEY, SESSION_VERSION, STORAGE_KEY } from '../../src/js/config.js';
 import { createStaticServer } from '../../tools/serve.mjs';
 
 const CHROMIUM_CANDIDATES = [
@@ -236,6 +236,36 @@ async function run() {
       const { identifier } = await browser.send(
         'Page.addScriptToEvaluateOnNewDocument',
         { source },
+        sessionId,
+      );
+      await reload();
+      await browser.send(
+        'Page.removeScriptToEvaluateOnNewDocument',
+        { identifier },
+        sessionId,
+      );
+    };
+
+    // Igual que reloadWithSession, pero también sustituye los ajustes.
+    const reloadWithStorage = async ({ settings, session }) => {
+      const lines = [];
+      if (settings) {
+        lines.push(
+          `localStorage.setItem(${JSON.stringify(STORAGE_KEY)}, ${JSON.stringify(
+            JSON.stringify(settings),
+          )});`,
+        );
+      }
+      if (session) {
+        lines.push(
+          `localStorage.setItem(${JSON.stringify(SESSION_KEY)}, ${JSON.stringify(
+            JSON.stringify({ version: SESSION_VERSION, ...session }),
+          )});`,
+        );
+      }
+      const { identifier } = await browser.send(
+        'Page.addScriptToEvaluateOnNewDocument',
+        { source: lines.join('\n') },
         sessionId,
       );
       await reload();
@@ -506,6 +536,17 @@ async function run() {
     );
     assert.equal(await textOf(browser, sessionId, '#timer'), '02:00');
 
+    // Estado limpio: con el auto-avance, marcar la última serie ya completa.
+    await click(browser, sessionId, '#resetBtn');
+    assert.equal(await textOf(browser, sessionId, '#timer'), '02:00');
+
+    await click(browser, sessionId, '#timer');
+    await waitFor(async () => (await textOf(browser, sessionId, '#timer')) === '01:59', {
+      message: 'la cuenta atrás no avanzó',
+    });
+    await click(browser, sessionId, '#timer');
+    const pausedBeforeSettings = await textOf(browser, sessionId, '#timer');
+
     await click(browser, sessionId, '#settingsBtn');
     await evaluate(
       browser,
@@ -516,16 +557,16 @@ async function run() {
         input.dispatchEvent(new Event('change', { bubbles: true }));
       })()`,
     );
-    assert.equal(await textOf(browser, sessionId, '#timer'), '02:00');
+    assert.equal(await textOf(browser, sessionId, '#timer'), pausedBeforeSettings);
     assert.equal(
       await evaluate(browser, sessionId, 'document.getElementById("settingsHint").hidden'),
       false,
     );
     console.log('✓ Cambiar la duración con una sesión en curso no reinicia');
 
-    await click(browser, sessionId, '[data-serie="3"]');
+    await click(browser, sessionId, '[data-serie="1"]');
     assert.equal(await textOf(browser, sessionId, '#timer'), '03:00');
-    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 2 de 3');
+    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 1 de 3');
     assert.equal(
       await evaluate(browser, sessionId, 'document.getElementById("settingsHint").hidden'),
       true,
@@ -535,7 +576,7 @@ async function run() {
       message: 'la cuenta atrás no avanzó',
     });
     await click(browser, sessionId, '#timer');
-    const pausedBeforeChange = await textOf(browser, sessionId, '#timer');
+    const pausedAfterChange = await textOf(browser, sessionId, '#timer');
 
     await evaluate(
       browser,
@@ -551,7 +592,7 @@ async function run() {
       2,
     );
     assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 1 de 2');
-    assert.equal(await textOf(browser, sessionId, '#timer'), pausedBeforeChange);
+    assert.equal(await textOf(browser, sessionId, '#timer'), pausedAfterChange);
 
     await evaluate(
       browser,
@@ -562,7 +603,7 @@ async function run() {
         input.dispatchEvent(new Event('change', { bubbles: true }));
       })()`,
     );
-    assert.equal(await textOf(browser, sessionId, '#timer'), pausedBeforeChange);
+    assert.equal(await textOf(browser, sessionId, '#timer'), pausedAfterChange);
     assert.equal(
       await evaluate(browser, sessionId, 'document.getElementById("settingsHint").hidden'),
       false,
@@ -584,6 +625,113 @@ async function run() {
       2,
     );
 
+    const workoutSettings = {
+      version: 1,
+      theme: 'dark',
+      sound: false,
+      volume: 0,
+      duration: 1,
+      seriesCount: 2,
+      restEnabled: true,
+      restSeconds: 5,
+      autoAdvance: true,
+      countdownEnabled: false,
+      completed: [],
+    };
+
+    await reloadWithStorage({
+      settings: workoutSettings,
+      session: {
+        phase: 'work',
+        seriesIndex: 1,
+        completed: [],
+        totalMs: 1200,
+        remainingMs: 1200,
+        running: true,
+        endsAt: Date.now() + 1200,
+      },
+    });
+
+    await waitFor(async () => (await textOf(browser, sessionId, '#phaseBadge')) === 'Descanso', {
+      message: 'la serie no pasó a descanso',
+      timeout: 6000,
+    });
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.documentElement.dataset.phase'),
+      'rest',
+    );
+    assert.match(await textOf(browser, sessionId, '#timer'), /^00:0[45]$/);
+    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 1 de 2');
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.getElementById("skipBtn").hidden'),
+      false,
+    );
+    console.log('✓ La serie pasa a descanso automáticamente');
+
+    await click(browser, sessionId, '#skipBtn');
+    assert.equal(await textOf(browser, sessionId, '#phaseBadge'), 'Serie 2 de 2');
+    assert.equal(await textOf(browser, sessionId, '#timer'), '01:00');
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.getElementById("skipBtn").hidden'),
+      true,
+    );
+    console.log('✓ Saltar el descanso arranca la siguiente serie');
+
+    await reloadWithStorage({
+      settings: { ...workoutSettings, countdownEnabled: true },
+      session: {
+        phase: 'rest',
+        seriesIndex: 1,
+        completed: [1],
+        totalMs: 5000,
+        remainingMs: 700,
+        running: true,
+        endsAt: Date.now() + 700,
+      },
+    });
+
+    await waitFor(
+      async () => (await textOf(browser, sessionId, '#phaseBadge')) === 'Preparado',
+      { message: 'no apareció la cuenta atrás', timeout: 6000 },
+    );
+    assert.match(await textOf(browser, sessionId, '#timer'), /^[123]$/);
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.getElementById("skipBtn").ariaLabel'),
+      'Saltar cuenta atrás',
+    );
+
+    await waitFor(
+      async () => (await textOf(browser, sessionId, '#phaseBadge')) === 'Serie 2 de 2',
+      { message: 'la cuenta atrás no terminó', timeout: 6000 },
+    );
+    assert.match(await textOf(browser, sessionId, '#timer'), /^(01:00|00:59)$/);
+    console.log('✓ La cuenta atrás 3-2-1 precede a la siguiente serie');
+
+    await click(browser, sessionId, '#resetBtn');
+    assert.equal(await textOf(browser, sessionId, '#timer'), '01:00');
+    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), '');
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.getElementById("toast").hidden'),
+      false,
+    );
+    assert.equal(await textOf(browser, sessionId, '#toastMsg'), 'Entrenamiento reiniciado');
+
+    await click(browser, sessionId, '#undoBtn');
+    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 1 de 2');
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.getElementById("toast").hidden'),
+      true,
+    );
+    assert.equal(
+      await evaluate(
+        browser,
+        sessionId,
+        'document.getElementById("timer").classList.contains("running")',
+      ),
+      true,
+    );
+    console.log('✓ Reiniciar se puede deshacer durante 5 segundos');
+
     const errors = browser.consoleErrors(sessionId);
     assert.deepEqual(
       errors.map((error) => error.params?.exceptionDetails?.text ?? error.method),
@@ -592,7 +740,7 @@ async function run() {
     );
     console.log('✓ Sin errores en consola');
 
-    console.log('\nE2E de humo: 13 comprobaciones OK');
+    console.log('\nE2E de humo: 16 comprobaciones OK');
   } finally {
     if (browser) {
       try {

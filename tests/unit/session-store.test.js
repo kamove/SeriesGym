@@ -13,11 +13,19 @@ function createMemoryStorage() {
   };
 }
 
-function fakeTimer(snapshot) {
+function fakeWorkout(snapshot) {
   return { snapshot: () => snapshot };
 }
 
-const PAUSED = { totalMs: 180000, remainingMs: 120000, running: false, endsAt: null };
+const WORK = {
+  phase: 'work',
+  seriesIndex: 2,
+  completed: [1],
+  totalMs: 180000,
+  remainingMs: 120000,
+  running: false,
+  endsAt: null,
+};
 
 beforeEach(() => {
   globalThis.localStorage = createMemoryStorage();
@@ -28,25 +36,52 @@ test('sin sesión guardada devuelve null', () => {
 });
 
 test('guarda y recupera una sesión pausada', () => {
-  saveSession(fakeTimer(PAUSED));
-  assert.deepEqual(loadSession(), PAUSED);
+  saveSession(fakeWorkout(WORK));
+  assert.deepEqual(loadSession(), WORK);
 });
 
 test('guarda y recupera una sesión en marcha', () => {
   const running = {
-    totalMs: 180000,
+    ...WORK,
+    phase: 'rest',
     remainingMs: 60000,
     running: true,
     endsAt: Date.now() + 60000,
   };
-  saveSession(fakeTimer(running));
+  saveSession(fakeWorkout(running));
   assert.deepEqual(loadSession(), running);
 });
 
 test('añade la versión del formato', () => {
-  saveSession(fakeTimer(PAUSED));
+  saveSession(fakeWorkout(WORK));
   const stored = JSON.parse(localStorage.getItem(SESSION_KEY));
   assert.equal(stored.version, SESSION_VERSION);
+});
+
+test('una sesión antigua sin fase se interpreta como serie', () => {
+  localStorage.setItem(
+    SESSION_KEY,
+    JSON.stringify({
+      version: SESSION_VERSION,
+      totalMs: 180000,
+      remainingMs: 90000,
+      running: false,
+      endsAt: null,
+    }),
+  );
+
+  const session = loadSession();
+  assert.equal(session.phase, 'work');
+  assert.equal(session.seriesIndex, 1);
+  assert.equal(session.completed, null);
+});
+
+test('una fase desconocida se interpreta como serie', () => {
+  localStorage.setItem(
+    SESSION_KEY,
+    JSON.stringify({ ...WORK, phase: 'inventada', version: SESSION_VERSION }),
+  );
+  assert.equal(loadSession().phase, 'work');
 });
 
 test('un JSON corrupto devuelve null', () => {
@@ -57,7 +92,7 @@ test('un JSON corrupto devuelve null', () => {
 test('una versión desconocida devuelve null', () => {
   localStorage.setItem(
     SESSION_KEY,
-    JSON.stringify({ ...PAUSED, version: SESSION_VERSION + 1 }),
+    JSON.stringify({ ...WORK, version: SESSION_VERSION + 1 }),
   );
   assert.equal(loadSession(), null);
 });
@@ -99,5 +134,5 @@ test('si el almacenamiento falla, guardar no lanza', () => {
     },
   };
 
-  assert.doesNotThrow(() => saveSession(fakeTimer(PAUSED)));
+  assert.doesNotThrow(() => saveSession(fakeWorkout(WORK)));
 });

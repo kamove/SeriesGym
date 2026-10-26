@@ -7,16 +7,43 @@ const THEME_LABELS = { auto: 'automático', dark: 'oscuro', light: 'claro' };
 const SOUND_LABELS = { on: 'Sonido activado', off: 'Sonido desactivado' };
 
 export function updateDisplay(els, state) {
-  els.timer.textContent = formatTime(state.timeLeft);
-  const label = state.isRunning
-    ? `Faltan ${formatTime(state.timeLeft)}, toca para detener`
-    : `Temporizador ${formatTime(state.timeLeft)}, toca para iniciar`;
+  const isCountdown = state.phase === 'countdown';
+  els.timer.textContent = isCountdown ? String(state.timeLeft) : formatTime(state.timeLeft);
+
+  let label;
+  if (isCountdown) {
+    label = `Preparado: ${state.timeLeft}, toca para ${state.isRunning ? 'detener' : 'empezar'}`;
+  } else if (state.isRunning) {
+    label = `Faltan ${formatTime(state.timeLeft)}, toca para detener`;
+  } else {
+    label = `Temporizador ${formatTime(state.timeLeft)}, toca para iniciar`;
+  }
   els.timer.setAttribute('aria-label', label);
 }
 
 export function updateProgress(els, ratio) {
   const clamped = Math.min(1, Math.max(0, ratio));
   els.progressFill.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - clamped));
+  els.progressFill.classList.toggle('is-full', clamped >= 1);
+}
+
+export function updatePhase(els, state) {
+  document.documentElement.dataset.phase = state.phase;
+
+  let text = '';
+  if (state.phase === 'work') text = `Serie ${state.seriesIndex} de ${state.seriesCount}`;
+  else if (state.phase === 'rest') text = 'Descanso';
+  else if (state.phase === 'countdown') text = 'Preparado';
+  else if (state.phase === 'done') text = 'Completado';
+
+  els.phaseBadge.textContent = text;
+  els.phaseBadge.hidden = text === '';
+
+  const canSkip = state.phase === 'rest' || state.phase === 'countdown';
+  els.skipBtn.hidden = !canSkip;
+  const skipLabel = state.phase === 'countdown' ? 'Saltar cuenta atrás' : 'Saltar descanso';
+  els.skipBtn.setAttribute('aria-label', skipLabel);
+  els.skipBtn.title = skipLabel;
 }
 
 export function updateTheme(els, state, prefersDark) {
@@ -74,6 +101,11 @@ export function updateVolumeLabel(els, percent) {
 export function syncSettingsUI(els, state) {
   els.durationInput.value = state.duration;
   els.seriesInput.value = state.seriesCount;
+  els.restToggle.checked = state.restEnabled;
+  els.restInput.value = state.restSeconds;
+  els.restInput.disabled = !state.restEnabled;
+  els.autoAdvanceToggle.checked = state.autoAdvance;
+  els.countdownToggle.checked = state.countdownEnabled;
   els.soundToggle.checked = state.sound;
   els.soundBtn.textContent = state.sound ? '🔊' : '🔇';
   els.soundBtn.setAttribute('aria-label', state.sound ? SOUND_LABELS.on : SOUND_LABELS.off);
@@ -84,7 +116,9 @@ export function updateSettingsHint(els, visible) {
   els.settingsHint.hidden = !visible;
 }
 
-export function showModal(els) {
+export function showModal(els, { title, message } = {}) {
+  if (title) els.modalTitle.textContent = title;
+  if (message) els.modalMsg.textContent = message;
   els.modal.classList.add('open');
   els.modalClose.focus();
 }
@@ -92,4 +126,14 @@ export function showModal(els) {
 export function hideModal(els) {
   els.modal.classList.remove('open');
   els.timer.focus();
+}
+
+export function showToast(els, message, { undo = false } = {}) {
+  els.toastMsg.textContent = message;
+  els.undoBtn.hidden = !undo;
+  els.toast.hidden = false;
+}
+
+export function hideToast(els) {
+  els.toast.hidden = true;
 }

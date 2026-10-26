@@ -6,7 +6,7 @@ Hoja de ruta para convertir el temporizador actual (un único `index.html` de ~4
 
 Cada fase es un PR independiente y desplegable: al final de cada una la app funciona y está publicada.
 
-> **Estado:** Fase 0 ✅ · Fase 1 ✅ · Fase 2 ✅ · Fase 3 pendiente.
+> **Estado:** Fase 0 ✅ · Fase 1 ✅ · Fase 2 ✅ · Fase 3 ✅ · Fase 4 pendiente.
 
 ---
 
@@ -159,13 +159,13 @@ running(work) ──serie completada──► rest | next work | done
 
 ## Fase 3 — Modo entrenamiento: serie + descanso (PR 4)
 
-- [ ] `core/workout.js` con la máquina de estados, sin DOM.
-- [ ] Ajustes: duración de serie, duración de descanso, `restEnabled` (por defecto **off** = comportamiento actual), `autoAdvance`, cuenta atrás 3-2-1 opcional.
-- [ ] Flujo automático: fin de serie → descanso → siguiente serie; botón "Saltar descanso".
-- [ ] Marcar serie a mano sigue funcionando y respeta el modo.
-- [ ] Distinción visual y sonora entre serie y descanso (no depender solo del color).
-- [ ] Reinicio con confirmación y **undo** de 5 s.
-- [ ] Tests unitarios de la máquina completa, incluidos saltos y auto-avance.
+- [x] `core/workout.js` con la máquina de estados, sin DOM.
+- [x] Ajustes: duración de serie, duración de descanso, `restEnabled` (por defecto **off** = comportamiento actual), `autoAdvance`, cuenta atrás 3-2-1 opcional.
+- [x] Flujo automático: fin de serie → descanso → siguiente serie; botón "Saltar descanso".
+- [x] Marcar serie a mano sigue funcionando y respeta el modo.
+- [x] Distinción visual y sonora entre serie y descanso (no depender solo del color).
+- [x] Reinicio con **deshacer** de 5 s (toast con acción).
+- [x] Tests unitarios de la máquina completa, incluidos saltos y auto-avance.
 
 **Criterio de aceptación:** un entrenamiento de N series se completa sin tocar nada más que "empezar"; con `restEnabled` off se comporta como hoy.
 

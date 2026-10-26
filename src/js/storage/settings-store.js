@@ -46,6 +46,10 @@ export function saveState(state) {
         volume: state.volume,
         duration: state.duration,
         seriesCount: state.seriesCount,
+        restEnabled: state.restEnabled,
+        restSeconds: state.restSeconds,
+        autoAdvance: state.autoAdvance,
+        countdownEnabled: state.countdownEnabled,
         completed: Array.from(state.completed),
       }),
     );

@@ -5,6 +5,7 @@ export const THEMES = ['auto', 'dark', 'light'];
 export const LIMITS = {
   duration: { min: 1, max: 99 },
   seriesCount: { min: 1, max: 20 },
+  restSeconds: { min: 5, max: 600 },
   volume: { min: 0, max: 1 },
 };
 
@@ -15,6 +16,10 @@ export const DEFAULT_SETTINGS = {
   volume: 0.7,
   duration: 3,
   seriesCount: 3,
+  restEnabled: false,
+  restSeconds: 60,
+  autoAdvance: true,
+  countdownEnabled: false,
 };
 
 function toFiniteNumber(value) {
@@ -38,6 +43,10 @@ export function clampSeriesCount(value, fallback = DEFAULT_SETTINGS.seriesCount)
   return clampInteger(value, LIMITS.seriesCount, fallback);
 }
 
+export function clampRestSeconds(value, fallback = DEFAULT_SETTINGS.restSeconds) {
+  return clampInteger(value, LIMITS.restSeconds, fallback);
+}
+
 export function clampVolume(value, fallback = DEFAULT_SETTINGS.volume) {
   const number = toFiniteNumber(value);
   if (number === null) return fallback;
@@ -58,6 +67,15 @@ export function normalizeSettings(raw) {
     volume: clampVolume(source.volume),
     duration: clampDuration(source.duration),
     seriesCount: clampSeriesCount(source.seriesCount),
+    restEnabled:
+      typeof source.restEnabled === 'boolean' ? source.restEnabled : DEFAULT_SETTINGS.restEnabled,
+    restSeconds: clampRestSeconds(source.restSeconds),
+    autoAdvance:
+      typeof source.autoAdvance === 'boolean' ? source.autoAdvance : DEFAULT_SETTINGS.autoAdvance,
+    countdownEnabled:
+      typeof source.countdownEnabled === 'boolean'
+        ? source.countdownEnabled
+        : DEFAULT_SETTINGS.countdownEnabled,
   };
 }
 

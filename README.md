@@ -15,7 +15,10 @@ Al tocar el temporizador empieza la cuenta atrás; al marcar una serie, el tiemp
 - **Ajustes validados**: duración 1–99 min, 1–20 series y datos antiguos migrados sin romperse
 - Cambiar la duración con una serie en curso **no reinicia el tiempo**: se aplica al empezar la siguiente
 - Tema automático (sigue al sistema), oscuro o claro; sonido con volumen regulable y avisos distintos
-- Botones de serie dinámicos (1–20) para marcar progreso
+- **Modo entrenamiento**: descansos configurables entre series, auto-avance y cuenta atrás 3-2-1 opcional
+- Al acabar una serie se marca sola y, si hay descanso, empieza automáticamente; se puede saltar con ⏭
+- **Deshacer** el reinicio durante 5 segundos para no perder el progreso por un toque
+- Botones de serie dinámicos (1–20) para marcar o corregir a mano
 - Reinicio automático al marcar una serie
 - Aviso al finalizar: sonido, vibración y notificación en pantalla
 - Diseño responsive con soporte de safe areas
@@ -56,7 +59,7 @@ CHROME_BIN=/ruta/al/chrome npm run e2e
 index.html              estructura y semántica
 src/css/                tokens, base y componentes
 src/js/config.js        constantes y valores por defecto
-src/js/core/            lógica pura (timer basado en timestamps, formato)
+src/js/core/            lógica pura (timer, máquina de entrenamiento, ajustes, formato)
 src/js/storage/         persistencia de ajustes y de la sesión en curso
 src/js/platform/        audio y vibración
 src/js/ui/              pintado del DOM
@@ -69,10 +72,13 @@ tests/e2e/smoke.mjs     e2e con protocolo CDP
 
 ## Uso
 
-1. Toca el temporizador para iniciar o detener la cuenta atrás
-2. Pulsa el número de serie al completarla: el tiempo se reinicia y arranca
-3. Usa ⚙️ para cambiar duración, número de series y sonido
-4. Usa ↻ para reiniciar el entrenamiento completo
+1. Abre ⚙️ para ajustar duración de serie, número de series, descanso, auto-avance, cuenta atrás 3-2-1, sonido y volumen
+2. Toca el temporizador para empezar; al llegar a cero la serie se marca automáticamente
+3. Si el descanso está activo, empieza solo; usa ⏭ para saltarlo y pasar a la siguiente serie
+4. Al completar todas las series verás el aviso de entrenamiento completado
+5. Usa ↻ para reiniciar; tienes 5 segundos para **Deshacer**
+
+Los botones **1**, **2**, **3**… siguen sirviendo para marcar o corregir series a mano.
 
 ## Hoja de ruta
 

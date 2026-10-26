@@ -1,14 +1,15 @@
 import { SESSION_KEY, SESSION_VERSION } from '../config.js';
+import { PHASES } from '../core/workout.js';
 
 function isFiniteNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-export function saveSession(timer) {
+export function saveSession(workout) {
   try {
     localStorage.setItem(
       SESSION_KEY,
-      JSON.stringify({ version: SESSION_VERSION, ...timer.snapshot() }),
+      JSON.stringify({ version: SESSION_VERSION, ...workout.snapshot() }),
     );
   } catch (error) {
     // Sin persistencia (modo privado o cuota llena): la app sigue funcionando.
@@ -25,21 +26,25 @@ export function loadSession() {
     if (!isFiniteNumber(data.totalMs) || data.totalMs <= 0) return null;
     if (!isFiniteNumber(data.remainingMs) || data.remainingMs < 0) return null;
 
-    if (data.running) {
-      if (!isFiniteNumber(data.endsAt)) return null;
-      return {
-        totalMs: data.totalMs,
-        remainingMs: data.remainingMs,
-        running: true,
-        endsAt: data.endsAt,
-      };
-    }
+    if (data.running && !isFiniteNumber(data.endsAt)) return null;
+
+    const phase = PHASES.includes(data.phase) ? data.phase : 'work';
+    const seriesIndex =
+      Number.isInteger(data.seriesIndex) && data.seriesIndex >= 1 && data.seriesIndex <= 100
+        ? data.seriesIndex
+        : 1;
+    const completed = Array.isArray(data.completed) ? data.completed : null;
 
     return {
+      phase,
+      seriesIndex,
+      completed,
       totalMs: data.totalMs,
-      remainingMs: Math.min(data.remainingMs, data.totalMs),
-      running: false,
-      endsAt: null,
+      remainingMs: data.running
+        ? data.remainingMs
+        : Math.min(data.remainingMs, data.totalMs),
+      running: Boolean(data.running),
+      endsAt: data.running ? data.endsAt : null,
     };
   } catch (error) {
     return null;
