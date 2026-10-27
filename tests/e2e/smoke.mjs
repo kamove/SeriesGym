@@ -288,7 +288,7 @@ async function run() {
       await evaluate(browser, sessionId, 'document.documentElement.dataset.theme'),
       'dark',
     );
-    assert.equal(await textOf(browser, sessionId, '#themeBtn'), '🌗');
+    assert.equal(await textOf(browser, sessionId, '#themeBtn'), '🌙');
 
     await browser.send(
       'Emulation.setDeviceMetricsOverride',
@@ -386,34 +386,28 @@ async function run() {
     await click(browser, sessionId, '#themeBtn');
     assert.equal(
       await evaluate(browser, sessionId, 'document.documentElement.dataset.theme'),
-      'dark',
-    );
-    assert.equal(await textOf(browser, sessionId, '#themeBtn'), '🌙');
-
-    await click(browser, sessionId, '#themeBtn');
-    assert.equal(
-      await evaluate(browser, sessionId, 'document.documentElement.dataset.theme'),
       'light',
     );
     assert.equal(await textOf(browser, sessionId, '#themeBtn'), '☀️');
 
     await click(browser, sessionId, '#themeBtn');
-    assert.equal(await textOf(browser, sessionId, '#themeBtn'), '🌗');
     assert.equal(
       await evaluate(browser, sessionId, 'document.documentElement.dataset.theme'),
       'dark',
     );
+    assert.equal(await textOf(browser, sessionId, '#themeBtn'), '🌙');
 
+    // Ya no hay modo automático: la preferencia explícita no cambia al
+    // cambiar la preferencia del sistema.
     await browser.send(
       'Emulation.setEmulatedMedia',
       { features: [{ name: 'prefers-color-scheme', value: 'light' }] },
       sessionId,
     );
-    await waitFor(
-      async () =>
-        (await evaluate(browser, sessionId, 'document.documentElement.dataset.theme')) ===
-        'light',
-      { message: 'el tema automático no siguió al sistema' },
+    await delay(200);
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.documentElement.dataset.theme'),
+      'dark',
     );
     await browser.send(
       'Emulation.setEmulatedMedia',
@@ -439,7 +433,7 @@ async function run() {
       })()`,
     );
     assert.equal(await textOf(browser, sessionId, '#volumeValue'), '40%');
-    console.log('✓ Tema automático, sonido y volumen');
+    console.log('✓ Tema, sonido y volumen');
 
     await waitFor(async () => (await textOf(browser, sessionId, '#timer')) === '01:59', {
       message: 'la cuenta atrás no avanzó',

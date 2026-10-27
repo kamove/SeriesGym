@@ -22,27 +22,15 @@
   text-transform: uppercase;
 }
 
-[data-phase="ready"] .phase-badge {
+[data-phase="ready"] .phase-badge,
+[data-phase="rest"] .phase-badge {
   color: var(--primary);
   border-color: var(--primary);
-}
-
-[data-phase="rest"] .phase-badge {
-  color: var(--rest);
-  border-color: var(--rest);
 }
 
 [data-phase="done"] .phase-badge {
   color: var(--success);
   border-color: var(--success);
-}
-
-[data-phase="rest"] .progress-fill {
-  stroke: var(--rest);
-}
-
-[data-phase="rest"] .timer.running {
-  box-shadow: 0 0 20px var(--glow-rest);
 }
 
 .progress-ring {

@@ -8,7 +8,6 @@ import {
   LIMITS,
   nextTheme,
   normalizeSettings,
-  resolveTheme,
   SETTINGS_VERSION,
 } from '../../src/js/core/settings.js';
 
@@ -17,7 +16,7 @@ test('los valores por defecto son válidos y seguros', () => {
   assert.equal(DEFAULT_SETTINGS.seriesCount, 3);
   assert.equal(DEFAULT_SETTINGS.sound, true);
   assert.equal(DEFAULT_SETTINGS.volume, 0.7);
-  assert.equal(DEFAULT_SETTINGS.theme, 'auto');
+  assert.equal(DEFAULT_SETTINGS.theme, 'dark');
   assert.equal(DEFAULT_SETTINGS.notify, false);
 });
 
@@ -57,7 +56,7 @@ test('el volumen se limita a 0–1', () => {
 test('normaliza ajustes vacíos a los valores por defecto', () => {
   assert.deepEqual(normalizeSettings({}), {
     version: SETTINGS_VERSION,
-    theme: 'auto',
+    theme: 'dark',
     sound: true,
     volume: 0.7,
     duration: 3,
@@ -109,7 +108,7 @@ test('los ajustes corruptos se sanean', () => {
   assert.equal(normalized.duration, 99);
   assert.equal(normalized.seriesCount, 1);
   assert.equal(normalized.sound, true);
-  assert.equal(normalized.theme, 'auto');
+  assert.equal(normalized.theme, 'dark');
   assert.equal(normalized.volume, 1);
 });
 
@@ -119,20 +118,16 @@ test('un valor que no es objeto vuelve a los valores por defecto', () => {
   assert.equal(normalizeSettings('texto').duration, 3);
 });
 
-test('el tema automático sigue la preferencia del sistema', () => {
-  assert.equal(resolveTheme('auto', true), 'dark');
-  assert.equal(resolveTheme('auto', false), 'light');
+test('la primera visita usa el tema del sistema como respaldo', () => {
+  assert.equal(normalizeSettings({}, { fallbackTheme: 'light' }).theme, 'light');
+  assert.equal(normalizeSettings({}, { fallbackTheme: 'dark' }).theme, 'dark');
+
+  // Un "auto" antiguo se resuelve también con el respaldo.
+  assert.equal(normalizeSettings({ theme: 'auto' }, { fallbackTheme: 'light' }).theme, 'light');
 });
 
-test('un tema explícito no depende del sistema', () => {
-  assert.equal(resolveTheme('dark', false), 'dark');
-  assert.equal(resolveTheme('light', true), 'light');
-  assert.equal(resolveTheme('desconocido', true), 'dark');
-});
-
-test('el botón de tema recorre auto → oscuro → claro', () => {
-  assert.equal(nextTheme('auto'), 'dark');
+test('el botón de tema alterna oscuro y claro', () => {
   assert.equal(nextTheme('dark'), 'light');
-  assert.equal(nextTheme('light'), 'auto');
-  assert.equal(nextTheme('desconocido'), 'auto');
+  assert.equal(nextTheme('light'), 'dark');
+  assert.equal(nextTheme('desconocido'), 'light');
 });

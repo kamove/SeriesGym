@@ -31,7 +31,6 @@ import * as ui from './ui/render.js';
 import { renderHistory as renderHistoryView, setHistoryStatus } from './ui/history-view.js';
 
 const els = {};
-const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let state = null;
 let timer = null;
@@ -85,7 +84,7 @@ function syncView(force = false) {
 }
 
 function applyTheme() {
-  ui.updateTheme(els, state, colorScheme.matches);
+  ui.updateTheme(els, state);
 }
 
 function updateSettingsHint() {
@@ -729,9 +728,6 @@ function bindEvents() {
   document.addEventListener('keydown', onKeyDown);
   document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('pageshow', resync);
-  colorScheme.addEventListener('change', () => {
-    if (state && state.theme === 'auto') applyTheme();
-  });
 }
 
 function cacheElements() {

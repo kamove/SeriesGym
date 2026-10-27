@@ -241,10 +241,10 @@ body {
   display: block;
   margin: 1rem auto 0;
   padding: 0.55rem 1.3rem;
-  border: 2px solid var(--rest);
+  border: 2px solid var(--primary);
   border-radius: 999px;
   background: transparent;
-  color: var(--rest);
+  color: var(--primary);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -252,8 +252,9 @@ body {
 }
 
 .skip-btn:hover {
-  background: var(--rest);
-  color: var(--on-rest);
+  background: var(--primary-strong);
+  border-color: var(--primary-strong);
+  color: var(--on-primary);
 }
 
 .skip-btn:focus-visible {

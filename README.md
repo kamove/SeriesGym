@@ -16,7 +16,7 @@ Marca una serie al terminarla y arranca el descanso configurado. Cuando el desca
 - **Sesión recuperable**: al recargar se conserva el descanso en curso y las series completadas
 - **Ajustes validados**: descanso 1–99 min, 1–20 series y datos antiguos migrados sin romperse
 - Cambiar el descanso **no reinicia el que ya está en marcha**: se aplica al siguiente
-- Tema automático (sigue al sistema), oscuro o claro; sonido con volumen regulable y avisos distintos
+- Tema claro u oscuro (la primera visita sigue al sistema); sonido con volumen regulable y avisos distintos
 - **Deshacer** el reinicio durante 5 segundos para no perder el progreso por un toque
 - **Instalable como PWA** y funciona sin conexión tras la primera visita
 - Mantiene la pantalla encendida durante el descanso y puede avisar con notificaciones del sistema

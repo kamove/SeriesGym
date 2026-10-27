@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { beforeEach } from 'node:test';
+import test, { afterEach, beforeEach } from 'node:test';
 import { STORAGE_KEY } from '../../src/js/config.js';
 import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../../src/js/core/settings.js';
 import { loadSavedState, saveState } from '../../src/js/storage/settings-store.js';
@@ -18,13 +18,17 @@ beforeEach(() => {
   globalThis.localStorage = createMemoryStorage();
 });
 
+afterEach(() => {
+  delete globalThis.window;
+});
+
 test('sin datos guardados devuelve los valores por defecto', () => {
   const saved = loadSavedState();
   assert.equal(saved.duration, DEFAULT_SETTINGS.duration);
   assert.equal(saved.seriesCount, DEFAULT_SETTINGS.seriesCount);
   assert.equal(saved.sound, true);
   assert.equal(saved.volume, DEFAULT_SETTINGS.volume);
-  assert.equal(saved.theme, 'auto');
+  assert.equal(saved.theme, 'dark');
   assert.equal(saved.notify, false);
   assert.deepEqual(saved.completed, []);
 });
@@ -51,6 +55,14 @@ test('guarda y recupera el estado completo', () => {
   assert.equal(JSON.parse(localStorage.getItem(STORAGE_KEY)).version, SETTINGS_VERSION);
 });
 
+test('la primera visita sigue la preferencia del sistema', () => {
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  assert.equal(loadSavedState().theme, 'light');
+
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  assert.equal(loadSavedState().theme, 'dark');
+});
+
 test('sound solo se desactiva con false explícito', () => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ sound: false }));
   assert.equal(loadSavedState().sound, false);
@@ -75,7 +87,7 @@ test('los valores fuera de rango se recortan en vez de romper', () => {
   assert.equal(saved.duration, 1);
   assert.equal(saved.seriesCount, 20);
   assert.equal(saved.volume, 1);
-  assert.equal(saved.theme, 'auto');
+  assert.equal(saved.theme, 'dark');
 });
 
 test('migra ajustes antiguos sin versión y conserva el tema', () => {
@@ -137,7 +149,7 @@ test('si el almacenamiento falla, guardar no lanza', () => {
       seriesCount: 3,
       sound: true,
       volume: 0.7,
-      theme: 'auto',
+      theme: 'dark',
       notify: false,
       completed: new Set(),
     }),

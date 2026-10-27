@@ -48,7 +48,7 @@ SeriesGym/
 ├─ .vercelignore
 ├─ src/
 │  ├─ css/
-│  │  ├─ tokens.css            # variables de tema (dark/light/auto)
+│  │  ├─ tokens.css            # variables de tema (dark/light)
 │  │  ├─ base.css              # reset, layout, controles, ajustes
 │  │  └─ components.css        # anillo, series, modal, historial, stats
 │  └─ js/
@@ -85,7 +85,7 @@ SeriesGym/
 
 ```js
 // settings (localStorage, versionado)
-{ version: 1, theme: 'auto'|'dark'|'light', sound: true, volume: 0.7,
+{ version: 1, theme: 'dark'|'light', sound: true, volume: 0.7,
   duration: 3 /* minutos de descanso */, seriesCount: 3, notify: false }
 
 // sesión en curso (localStorage, recuperable al recargar)
@@ -150,13 +150,13 @@ cualquier fase ──reset──► idle
 
 - [x] Validación central en `core/settings.js`: duración 1–99 min, series 1–20, volumen 0–1; saneo de datos corruptos y migración por `version`.
 - [x] Nunca resetear en silencio: con sesión activa, aplicar al siguiente ciclo o pedir confirmación.
-- [x] Tema de 3 estados `auto | dark | light`, respetando `prefers-color-scheme` y sus cambios.
+- [x] Tema claro/oscuro; la primera visita usa `prefers-color-scheme` y el botón alterna entre ambos.
 - [x] Panel de ajustes con animación por altura real, cierre con Escape y clic fuera; sin recortes.
 - [x] Sonido: desbloqueo de `AudioContext` en el primer gesto, volumen, chimes distintos (descanso, descanso final, entrenamiento).
 - [x] Botón de sonido y toggle unificados en una sola fuente de verdad.
 - [x] Tests de validación, migración y prioridad de tema.
 
-**Criterio de aceptación:** ajustes inválidos no rompen la app; no hay resets involuntarios; el tema `auto` sigue al sistema; el sonido funciona tras el primer toque en iOS/Android.
+**Criterio de aceptación:** ajustes inválidos no rompen la app; no hay resets involuntarios; la primera visita sigue al sistema y el botón alterna claro/oscuro; el sonido funciona tras el primer toque en iOS/Android.
 
 ---
 

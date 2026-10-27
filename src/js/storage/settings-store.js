@@ -28,7 +28,14 @@ export function loadSavedState() {
     // Datos corruptos o localStorage no disponible: usar valores por defecto.
   }
 
-  const settings = normalizeSettings(raw);
+  const prefersDark =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : true;
+
+  const settings = normalizeSettings(raw, {
+    fallbackTheme: prefersDark ? 'dark' : 'light',
+  });
   return {
     ...settings,
     completed: sanitizeCompleted(raw.completed, settings.seriesCount),
