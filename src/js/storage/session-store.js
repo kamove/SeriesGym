@@ -5,12 +5,11 @@ function isFiniteNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-export function saveSession(workout) {
+export function saveSession(workout, tracker) {
   try {
-    localStorage.setItem(
-      SESSION_KEY,
-      JSON.stringify({ version: SESSION_VERSION, ...workout.snapshot() }),
-    );
+    const payload = { version: SESSION_VERSION, ...workout.snapshot() };
+    if (tracker) payload.log = tracker.snapshot();
+    localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
   } catch (error) {
     // Sin persistencia (modo privado o cuota llena): la app sigue funcionando.
   }
@@ -45,6 +44,7 @@ export function loadSession() {
         : Math.min(data.remainingMs, data.totalMs),
       running: Boolean(data.running),
       endsAt: data.running ? data.endsAt : null,
+      ...(data.log && typeof data.log === 'object' ? { log: data.log } : {}),
     };
   } catch (error) {
     return null;

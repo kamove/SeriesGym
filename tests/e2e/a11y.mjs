@@ -295,6 +295,39 @@ async function run() {
     );
     console.log('✓ Atajos Espacio y R');
 
+    await evaluate('document.getElementById("historyBtn").click()');
+    await waitFor(
+      async () =>
+        (await evaluate('document.getElementById("historyDialog").open')) === true,
+      { message: 'el historial no se abrió' },
+    );
+    nodes = await ax();
+    assert.ok(
+      nodes.some(
+        (node) => node.role?.value === 'dialog' && node.name?.value === 'Progreso',
+      ),
+      'el historial no expone un diálogo llamado Progreso',
+    );
+    const historyButtons = axNames(nodes, 'button');
+    for (const name of ['Exportar', 'Importar', 'Borrar historial', 'Cerrar progreso']) {
+      assert.ok(historyButtons.includes(name), `falta el botón ${name} en Progreso`);
+    }
+    assert.ok(
+      nodes.some(
+        (node) =>
+          node.role?.value === 'image' &&
+          (node.name?.value ?? '').startsWith('Series por día'),
+      ),
+      'el gráfico no tiene descripción accesible',
+    );
+    await press('Escape', 'Escape');
+    await waitFor(
+      async () =>
+        (await evaluate('document.getElementById("historyDialog").open')) === false,
+      { message: 'Escape no cerró el historial' },
+    );
+    console.log('✓ Diálogo de progreso accesible');
+
     const source = `
       localStorage.setItem('seriesgym', ${JSON.stringify(
         JSON.stringify({
@@ -366,7 +399,7 @@ async function run() {
     );
     console.log('✓ Sin errores en consola');
 
-    console.log('\nAccesibilidad: 8 comprobaciones OK');
+    console.log('\nAccesibilidad: 9 comprobaciones OK');
   } finally {
     if (browser) {
       try {

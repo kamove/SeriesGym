@@ -734,6 +734,167 @@ async function run() {
     );
     console.log('✓ Reiniciar se puede deshacer durante 5 segundos');
 
+    const now = Date.now();
+    await reloadWithStorage({
+      settings: {
+        ...workoutSettings,
+        restEnabled: false,
+        countdownEnabled: false,
+        completed: [],
+      },
+      session: {
+        phase: 'work',
+        seriesIndex: 2,
+        completed: [1],
+        totalMs: 600,
+        remainingMs: 600,
+        running: true,
+        endsAt: now + 600,
+        log: {
+          startedAt: now - 10000,
+          currentSeries: 2,
+          seriesStartedAt: now - 5000,
+          series: [{ index: 1, startedAt: now - 10000, endedAt: now - 5000, seconds: 5 }],
+        },
+      },
+    });
+
+    await waitFor(
+      async () =>
+        (await evaluate(browser, sessionId, 'document.getElementById("modal").open')) === true,
+      { message: 'no se completó el entrenamiento', timeout: 6000 },
+    );
+    assert.equal(await textOf(browser, sessionId, '#modalTitle'), '¡Entrenamiento completado!');
+    await click(browser, sessionId, '#modalClose');
+
+    await click(browser, sessionId, '#historyBtn');
+    await waitFor(
+      async () => (await textOf(browser, sessionId, '#statToday')) === '2',
+      { message: 'el historial no cargó', timeout: 5000 },
+    );
+    assert.equal(await textOf(browser, sessionId, '#statStreak'), '1');
+    assert.equal(
+      await textOf(browser, sessionId, '#historySummary'),
+      '1 entrenamiento · 2 series · 1 min',
+    );
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.querySelectorAll("#historyList li").length'),
+      1,
+    );
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.querySelectorAll("#chart .chart-bar").length'),
+      7,
+    );
+    console.log('✓ El entrenamiento se guarda en el historial');
+
+    await click(browser, sessionId, '#historyClose');
+    await reload();
+    await click(browser, sessionId, '#historyBtn');
+    await waitFor(
+      async () => (await textOf(browser, sessionId, '#statToday')) === '2',
+      { message: 'el historial no persistió', timeout: 5000 },
+    );
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.querySelectorAll("#historyList li").length'),
+      1,
+    );
+    console.log('✓ El historial persiste tras recargar');
+
+    const importPayload = {
+      version: 1,
+      sessions: [
+        {
+          id: 'imp-1',
+          startedAt: now - 3600000,
+          endedAt: now - 3300000,
+          workSeconds: 180,
+          restSeconds: 60,
+          totalSeries: 3,
+          completedSeries: 3,
+          series: [],
+        },
+        {
+          id: 'imp-2',
+          startedAt: now - 2 * 86400000,
+          endedAt: now - 2 * 86400000 + 1500000,
+          workSeconds: 180,
+          restSeconds: 60,
+          totalSeries: 2,
+          completedSeries: 2,
+          series: [],
+        },
+      ],
+    };
+
+    const importFile = () =>
+      evaluate(
+        browser,
+        sessionId,
+        `(() => {
+          const payload = ${JSON.stringify(JSON.stringify(importPayload))};
+          const input = document.getElementById('importFile');
+          const transfer = new DataTransfer();
+          transfer.items.add(new File([payload], 'historial.json', { type: 'application/json' }));
+          input.files = transfer.files;
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`,
+      );
+
+    await importFile();
+    await waitFor(
+      async () =>
+        (await textOf(browser, sessionId, '#historyStatus')) === 'Importadas 2 sesiones.',
+      { message: 'no se importó el historial', timeout: 5000 },
+    );
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.querySelectorAll("#historyList li").length'),
+      3,
+    );
+    assert.match(await textOf(browser, sessionId, '#historySummary'), /^3 entrenamientos/);
+
+    await importFile();
+    await waitFor(
+      async () =>
+        (await textOf(browser, sessionId, '#historyStatus')) === 'No había sesiones nuevas.',
+      { message: 'no se detectaron duplicados', timeout: 5000 },
+    );
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.querySelectorAll("#historyList li").length'),
+      3,
+    );
+    console.log('✓ Importar añade sesiones sin duplicarlas');
+
+    await click(browser, sessionId, '#clearHistoryBtn');
+    assert.equal(
+      await textOf(browser, sessionId, '#clearHistoryBtn'),
+      '¿Seguro? Pulsa otra vez',
+    );
+    await click(browser, sessionId, '#clearHistoryBtn');
+    await waitFor(
+      async () => (await textOf(browser, sessionId, '#historyStatus')) === 'Historial borrado.',
+      { message: 'no se borró el historial', timeout: 5000 },
+    );
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.getElementById("historyEmpty").hidden'),
+      false,
+    );
+    assert.equal(await textOf(browser, sessionId, '#statToday'), '0');
+
+    await click(browser, sessionId, '#historyClose');
+    await reload();
+    await click(browser, sessionId, '#historyBtn');
+    await waitFor(
+      async () =>
+        (await evaluate(browser, sessionId, 'document.getElementById("historyEmpty").hidden')) ===
+        false,
+      { message: 'el borrado no persistió', timeout: 5000 },
+    );
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.querySelectorAll("#historyList li").length'),
+      0,
+    );
+    console.log('✓ Borrar historial deja la vista vacía');
+
     const errors = browser.consoleErrors(sessionId);
     assert.deepEqual(
       errors.map((error) => error.params?.exceptionDetails?.text ?? error.method),
@@ -742,7 +903,7 @@ async function run() {
     );
     console.log('✓ Sin errores en consola');
 
-    console.log('\nE2E de humo: 16 comprobaciones OK');
+    console.log('\nE2E de humo: 20 comprobaciones OK');
   } finally {
     if (browser) {
       try {

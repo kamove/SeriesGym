@@ -6,7 +6,7 @@ Hoja de ruta para convertir el temporizador actual (un único `index.html` de ~4
 
 Cada fase es un PR independiente y desplegable: al final de cada una la app funciona y está publicada.
 
-> **Estado:** Fase 0 ✅ · Fase 1 ✅ · Fase 2 ✅ · Fase 3 ✅ · Fase 4 ✅ · Fase 5 pendiente.
+> **Estado:** Fase 0 ✅ · Fase 1 ✅ · Fase 2 ✅ · Fase 3 ✅ · Fase 4 ✅ · Fase 5 ✅ · Fase 6 pendiente.
 
 ---
 
@@ -187,12 +187,12 @@ running(work) ──serie completada──► rest | next work | done
 
 ## Fase 5 — Historial y estadísticas (PR 6)
 
-- [ ] `storage/history-store.js` sobre IndexedDB con fallback a `localStorage` (modo privado) y manejo de cuota.
-- [ ] Guardar cada sesión completada con sus series y duraciones reales.
-- [ ] Vista "Progreso": hoy, racha de días, series de la semana, gráfico de barras en SVG puro, últimos entrenamientos.
-- [ ] Exportar/importar JSON y borrar historial con confirmación.
-- [ ] No bloquear el arranque si la BD falla.
-- [ ] Tests: esquema, migración, export/import round-trip, fallback.
+- [x] `storage/history-store.js` sobre IndexedDB con fallback a `localStorage` (modo privado) y manejo de cuota.
+- [x] Guardar cada sesión completada con sus series y duraciones reales.
+- [x] Vista "Progreso": hoy, racha de días, series de la semana, gráfico de barras en SVG puro, últimos entrenamientos.
+- [x] Exportar/importar JSON y borrar historial con confirmación.
+- [x] No bloquear el arranque si la BD falla.
+- [x] Tests: esquema, migración, export/import round-trip, fallback.
 
 **Criterio de aceptación:** tras un entrenamiento aparece en el historial y sobrevive a recargas; exportar/importar restaura los datos; en modo privado la app no se rompe.
 

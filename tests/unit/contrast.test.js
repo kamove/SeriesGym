@@ -58,6 +58,8 @@ const TEXT_PAIRS = [
   ['on-rest', 'rest'],
   ['rest', 'panel'],
   ['rest', 'bg'],
+  ['danger', 'panel'],
+  ['on-danger', 'danger'],
 ];
 
 const UI_PAIRS = [

@@ -18,6 +18,8 @@ Al tocar el temporizador empieza la cuenta atrás; al marcar una serie, el tiemp
 - **Modo entrenamiento**: descansos configurables entre series, auto-avance y cuenta atrás 3-2-1 opcional
 - Al acabar una serie se marca sola y, si hay descanso, empieza automáticamente; aparece el botón **Saltar descanso** para pasar a la siguiente
 - **Deshacer** el reinicio durante 5 segundos para no perder el progreso por un toque
+- **Historial local**: racha, series de hoy y de la semana, gráfico de los últimos 7 días y últimos entrenamientos
+- Exportar/importar el historial en JSON y borrarlo con confirmación
 - Botones de serie dinámicos (1–20) para marcar o corregir a mano
 - Reinicio automático al marcar una serie
 - Aviso al finalizar: sonido, vibración y notificación en pantalla
@@ -54,16 +56,20 @@ Para el e2e se necesita Chromium o Chrome. Si no está en una ruta estándar:
 CHROME_BIN=/ruta/al/chrome npm run e2e
 ```
 
+## Datos
+
+Los ajustes y la sesión en curso se guardan en `localStorage`; el historial en IndexedDB, con respaldo a `localStorage` en modo privado. Todo queda en el dispositivo: no hay cuentas ni servidores. Desde **📈 Progreso** puedes exportar el historial a JSON, importarlo en otro navegador o borrarlo.
+
 ## Estructura
 
 ```
 index.html              estructura y semántica
 src/css/                tokens, base y componentes
 src/js/config.js        constantes y valores por defecto
-src/js/core/            lógica pura (timer, máquina de entrenamiento, ajustes, formato)
-src/js/storage/         persistencia de ajustes y de la sesión en curso
+src/js/core/            lógica pura (timer, entrenamiento, registro, estadísticas, ajustes)
+src/js/storage/         ajustes, sesión en curso e historial (IndexedDB con fallback)
 src/js/platform/        audio y vibración
-src/js/ui/              pintado del DOM
+src/js/ui/              pintado del DOM y vista de progreso
 src/js/main.js          arranque y cableado
 tools/serve.mjs         servidor estático de desarrollo
 tools/check.mjs         comprobaciones sin dependencias
@@ -77,7 +83,8 @@ tests/e2e/smoke.mjs     e2e con protocolo CDP
 2. Toca el temporizador para empezar; al llegar a cero la serie se marca automáticamente
 3. Si el descanso está activo, empieza solo y verás el botón **Saltar descanso** (solo aparece durante el descanso o la cuenta atrás)
 4. Al completar todas las series verás el aviso de entrenamiento completado
-5. Usa ↻ para reiniciar; tienes 5 segundos para **Deshacer**
+5. Abre 📈 **Progreso** para ver la racha, las series de la semana, el gráfico de 7 días y los últimos entrenamientos; desde ahí puedes exportar, importar o borrar el historial
+6. Usa ↻ para reiniciar; tienes 5 segundos para **Deshacer**
 
 Los botones **1**, **2**, **3**… siguen sirviendo para marcar o corregir series a mano.
 

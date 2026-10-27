@@ -133,7 +133,7 @@ export function showModal(els, { title, message } = {}) {
   } else {
     els.modal.setAttribute('open', '');
   }
-  document.body.classList.add('modal-open');
+  syncModalOpenClass();
 }
 
 export function hideModal(els) {
@@ -142,7 +142,11 @@ export function hideModal(els) {
   } else {
     els.modal.removeAttribute('open');
   }
-  document.body.classList.remove('modal-open');
+  syncModalOpenClass();
+}
+
+export function syncModalOpenClass() {
+  document.body.classList.toggle('modal-open', Boolean(document.querySelector('dialog[open]')));
 }
 
 export function announce(els, message) {

@@ -1,6 +1,7 @@
 import { CIRCUMFERENCE } from './config.js';
 import { createTimer } from './core/timer.js';
 import { createWorkout } from './core/workout.js';
+import { createSessionTracker } from './core/session-tracker.js';
 import {
   clampDuration,
   clampRestSeconds,
@@ -10,9 +11,17 @@ import {
 } from './core/settings.js';
 import { loadSavedState, saveState } from './storage/settings-store.js';
 import { loadSession, saveSession } from './storage/session-store.js';
+import {
+  addSession,
+  clearHistory,
+  exportHistory,
+  importHistory,
+  listSessions,
+} from './storage/history-store.js';
 import { initAudio, playChime } from './platform/audio.js';
 import { vibrate } from './platform/haptics.js';
 import * as ui from './ui/render.js';
+import { renderHistory as renderHistoryView, setHistoryStatus } from './ui/history-view.js';
 
 const els = {};
 const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -20,6 +29,8 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let state = null;
 let timer = null;
 let workout = null;
+let tracker = null;
+let history = [];
 let frameId = null;
 let lastSecond = null;
 let lastRunning = null;
@@ -27,6 +38,9 @@ let lastPhaseKey = null;
 let lastCountdownSecond = null;
 let toastTimeout = null;
 let undoSnapshot = null;
+let clearHistoryArmed = false;
+let clearHistoryTimer = null;
+let historyStatusTimer = null;
 
 function syncView(force = false) {
   const seconds = Math.ceil(timer.remainingMs / 1000);
@@ -156,7 +170,43 @@ function announcementFor(events) {
   return '';
 }
 
+function persistSession() {
+  saveSession(workout, tracker);
+}
+
+function recordSession(record) {
+  history = [record, ...history.filter((session) => session.id !== record.id)];
+  addSession(record).catch(() => {});
+  if (els.historyDialog && els.historyDialog.open) renderHistory();
+}
+
+function trackEvents(events) {
+  for (const event of events) {
+    if (event.type === 'countdown-start') {
+      tracker.beginSession();
+    } else if (event.type === 'work-start') {
+      tracker.beginSession();
+      tracker.beginSeries(event.seriesIndex);
+    } else if (event.type === 'resumed' && workout.phase === 'work' && timer.running) {
+      tracker.beginSession();
+      tracker.beginSeries(workout.seriesIndex);
+    } else if (event.type === 'series-complete' || event.type === 'series-marked') {
+      tracker.endSeries(event.seriesIndex);
+    } else if (event.type === 'series-unmarked') {
+      tracker.removeSeries(event.seriesIndex);
+    } else if (event.type === 'workout-complete') {
+      const record = tracker.finish(workout);
+      tracker.clear();
+      if (record) recordSession(record);
+    } else if (event.type === 'reset') {
+      tracker.clear();
+    }
+  }
+}
+
 function handleEvents(events, { silent = false } = {}) {
+  trackEvents(events);
+
   for (const event of events) {
     switch (event.type) {
       case 'series-complete': {
@@ -213,7 +263,7 @@ function afterTransition(events, { silent = false, renderSeries = true } = {}) {
     ui.updateSeriesInfo(els, state);
   }
   syncView(true);
-  saveSession(workout);
+  persistSession();
   updateSettingsHint();
 
   if (timer.running) {
@@ -250,7 +300,7 @@ function pauseTimer() {
   workout.pause();
   cancelFrame();
   syncView(true);
-  saveSession(workout);
+  persistSession();
 }
 
 function handleTimerClick() {
@@ -285,7 +335,7 @@ function undoReset() {
   ui.hideToast(els);
   ui.renderSeries(els, state);
   syncView(true);
-  saveSession(workout);
+  persistSession();
   saveState(state);
   updateSettingsHint();
   ui.announce(els, 'Reinicio deshecho.');
@@ -306,6 +356,114 @@ function handleSerieClick(button) {
 
   afterTransition(events, { renderSeries: false });
   saveState(state);
+}
+
+function renderHistory() {
+  renderHistoryView(els, history);
+}
+
+function mergeHistory(stored) {
+  const known = new Set(history.map((session) => session.id));
+  history = [...history, ...stored.filter((session) => !known.has(session.id))].sort(
+    (a, b) => b.startedAt - a.startedAt,
+  );
+}
+
+function showHistoryStatus(message) {
+  setHistoryStatus(els, message);
+  clearTimeout(historyStatusTimer);
+  historyStatusTimer = setTimeout(() => setHistoryStatus(els, ''), 4000);
+}
+
+async function openHistory() {
+  renderHistory();
+  if (!els.historyDialog.open) {
+    els.historyDialog.showModal();
+    ui.syncModalOpenClass();
+  }
+  els.historyClose.focus();
+
+  try {
+    mergeHistory(await listSessions());
+  } catch (error) {
+    // Se mantiene lo que haya en memoria.
+  }
+  renderHistory();
+}
+
+function closeHistory() {
+  if (els.historyDialog.open) els.historyDialog.close();
+  ui.syncModalOpenClass();
+}
+
+async function exportHistoryFile() {
+  try {
+    const payload = await exportHistory();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `seriesgym-historial-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showHistoryStatus(`Exportadas ${payload.sessions.length} sesiones.`);
+  } catch (error) {
+    showHistoryStatus('No se pudo exportar el historial.');
+  }
+}
+
+async function handleImportFile() {
+  const file = els.importFile.files && els.importFile.files[0];
+  if (!file) return;
+
+  try {
+    const payload = JSON.parse(await file.text());
+    const result = await importHistory(payload);
+    history = await listSessions();
+    renderHistory();
+    showHistoryStatus(
+      result.added > 0 ? `Importadas ${result.added} sesiones.` : 'No había sesiones nuevas.',
+    );
+  } catch (error) {
+    showHistoryStatus('El archivo no es un historial válido.');
+  } finally {
+    els.importFile.value = '';
+  }
+}
+
+function resetClearHistoryButton() {
+  clearHistoryArmed = false;
+  clearTimeout(clearHistoryTimer);
+  els.clearHistoryBtn.textContent = 'Borrar historial';
+}
+
+function handleClearHistory() {
+  if (!clearHistoryArmed) {
+    clearHistoryArmed = true;
+    els.clearHistoryBtn.textContent = '¿Seguro? Pulsa otra vez';
+    clearHistoryTimer = setTimeout(resetClearHistoryButton, 4000);
+    return;
+  }
+
+  resetClearHistoryButton();
+  clearHistory()
+    .then(() => {
+      history = [];
+      renderHistory();
+      showHistoryStatus('Historial borrado.');
+    })
+    .catch(() => showHistoryStatus('No se pudo borrar el historial.'));
+}
+
+function initHistory() {
+  listSessions()
+    .then((sessions) => {
+      mergeHistory(sessions);
+      if (els.historyDialog.open) renderHistory();
+    })
+    .catch(() => {});
 }
 
 function cycleTheme() {
@@ -375,7 +533,7 @@ function applySettings() {
   ui.syncSettingsUI(els, state);
   updateSettingsHint();
   saveState(state);
-  saveSession(workout);
+  persistSession();
 }
 
 function toggleSound() {
@@ -411,7 +569,7 @@ function onVisibilityChange() {
   if (document.visibilityState === 'visible') {
     resync();
   } else {
-    saveSession(workout);
+    persistSession();
   }
 }
 
@@ -428,7 +586,9 @@ function onKeyDown(event) {
     }
   }
 
-  if (els.modal.open || els.settingsPanel.classList.contains('open')) return;
+  if (els.modal.open || els.historyDialog.open || els.settingsPanel.classList.contains('open')) {
+    return;
+  }
   if (event.metaKey || event.ctrlKey || event.altKey) return;
 
   const tag = event.target.tagName;
@@ -470,8 +630,21 @@ function bindEvents() {
     if (event.target === els.modal) closeModal();
   });
   els.modal.addEventListener('close', () => {
-    document.body.classList.remove('modal-open');
+    ui.syncModalOpenClass();
   });
+  els.historyBtn.addEventListener('click', openHistory);
+  els.historyClose.addEventListener('click', closeHistory);
+  els.historyDialog.addEventListener('click', (event) => {
+    if (event.target === els.historyDialog) closeHistory();
+  });
+  els.historyDialog.addEventListener('close', () => {
+    ui.syncModalOpenClass();
+    resetClearHistoryButton();
+  });
+  els.exportBtn.addEventListener('click', exportHistoryFile);
+  els.importBtn.addEventListener('click', () => els.importFile.click());
+  els.importFile.addEventListener('change', handleImportFile);
+  els.clearHistoryBtn.addEventListener('click', handleClearHistory);
   document.addEventListener('click', (event) => {
     if (!els.settingsPanel.classList.contains('open')) return;
     if (els.settingsPanel.contains(event.target) || els.settingsBtn.contains(event.target)) return;
@@ -534,6 +707,21 @@ function cacheElements() {
   els.seriesInfo = document.getElementById('seriesInfo');
   els.phaseBadge = document.getElementById('phaseBadge');
   els.progressFill = document.getElementById('progressFill');
+  els.historyBtn = document.getElementById('historyBtn');
+  els.historyDialog = document.getElementById('historyDialog');
+  els.historyClose = document.getElementById('historyClose');
+  els.statToday = document.getElementById('statToday');
+  els.statStreak = document.getElementById('statStreak');
+  els.statWeek = document.getElementById('statWeek');
+  els.chart = document.getElementById('chart');
+  els.historySummary = document.getElementById('historySummary');
+  els.historyStatus = document.getElementById('historyStatus');
+  els.historyEmpty = document.getElementById('historyEmpty');
+  els.historyList = document.getElementById('historyList');
+  els.exportBtn = document.getElementById('exportBtn');
+  els.importBtn = document.getElementById('importBtn');
+  els.clearHistoryBtn = document.getElementById('clearHistoryBtn');
+  els.importFile = document.getElementById('importFile');
 }
 
 function init() {
@@ -560,6 +748,7 @@ function init() {
   };
 
   timer = createTimer(() => Date.now());
+  tracker = createSessionTracker(() => Date.now());
   const config = {
     workMs: state.duration * 60000,
     restMs: state.restSeconds * 1000,
@@ -577,6 +766,7 @@ function init() {
     workout.restore({ ...restored, completed: restored.completed ?? saved.completed });
     // Si la sesión quedó en reposo, adopta la duración actual de los ajustes.
     workout.setConfig(config);
+    tracker.restore(restored.log);
   }
 
   applyTheme();
@@ -585,6 +775,7 @@ function init() {
   ui.renderSeries(els, state);
   updateSettingsHint();
   bindEvents();
+  initHistory();
 
   if (!restored) return;
 

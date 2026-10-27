@@ -15,6 +15,7 @@
 
 <header class="header">
   <div class="header-actions">
+    <button id="historyBtn" class="icon-btn" aria-label="Progreso" aria-haspopup="dialog">📈</button>
     <button id="themeBtn" class="icon-btn" aria-label="Cambiar tema">🌙</button>
     <button id="settingsBtn" class="icon-btn" aria-label="Ajustes" aria-expanded="false" aria-controls="settingsPanel">⚙️</button>
   </div>
@@ -106,6 +107,43 @@
     <h2 id="modalTitle">¡Tiempo finalizado!</h2>
     <p id="modalMsg">Prepara la siguiente serie.</p>
     <button id="modalClose" autofocus>Aceptar</button>
+  </div>
+</dialog>
+
+<dialog id="historyDialog" class="modal" aria-labelledby="historyTitle">
+  <div class="modal-content history-content">
+    <div class="history-head">
+      <h2 id="historyTitle">Progreso</h2>
+      <button id="historyClose" class="icon-btn" type="button" aria-label="Cerrar progreso">✕</button>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat">
+        <span class="stat-value" id="statToday">0</span>
+        <span class="stat-label">series hoy</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="statStreak">0</span>
+        <span class="stat-label">días de racha</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="statWeek">0</span>
+        <span class="stat-label">series esta semana</span>
+      </div>
+    </div>
+
+    <div id="chart" class="chart"></div>
+    <p id="historySummary" class="history-summary"></p>
+    <p id="historyStatus" class="history-status" role="status" aria-live="polite"></p>
+    <div id="historyEmpty" class="history-empty" hidden>Aún no hay entrenamientos. Completa tu primera sesión.</div>
+    <ul id="historyList" class="history-list"></ul>
+
+    <div class="history-actions">
+      <button id="exportBtn" class="secondary-btn" type="button">Exportar</button>
+      <button id="importBtn" class="secondary-btn" type="button">Importar</button>
+      <button id="clearHistoryBtn" class="danger-btn" type="button">Borrar historial</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
+    </div>
   </div>
 </dialog>
 
