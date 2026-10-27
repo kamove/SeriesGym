@@ -194,6 +194,11 @@ body {
   outline-offset: 2px;
 }
 
+.toggle-wrap input:disabled + .toggle-slider {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .volume-control {
   display: flex;
   align-items: center;

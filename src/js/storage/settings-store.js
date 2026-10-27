@@ -50,6 +50,7 @@ export function saveState(state) {
         restSeconds: state.restSeconds,
         autoAdvance: state.autoAdvance,
         countdownEnabled: state.countdownEnabled,
+        notify: state.notify,
         completed: Array.from(state.completed),
       }),
     );

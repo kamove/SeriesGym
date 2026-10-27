@@ -6,7 +6,7 @@ Hoja de ruta para convertir el temporizador actual (un único `index.html` de ~4
 
 Cada fase es un PR independiente y desplegable: al final de cada una la app funciona y está publicada.
 
-> **Estado:** Fase 0 ✅ · Fase 1 ✅ · Fase 2 ✅ · Fase 3 ✅ · Fase 4 ✅ · Fase 5 ✅ · Fase 6 pendiente.
+> **Estado:** Fase 0 ✅ · Fase 1 ✅ · Fase 2 ✅ · Fase 3 ✅ · Fase 4 ✅ · Fase 5 ✅ · Fase 6 ✅ · Fase 7 pendiente.
 
 ---
 
@@ -200,12 +200,13 @@ running(work) ──serie completada──► rest | next work | done
 
 ## Fase 6 — PWA, pantalla encendida y avisos (PR 7)
 
-- [ ] `manifest.webmanifest`: `standalone`, `theme-color`, `lang: es`, iconos 192/512 + maskable + apple-touch.
-- [ ] `sw.js` a mano: precache del shell, estrategia de actualización con aviso, offline completo.
-- [ ] Screen Wake Lock durante la cuenta atrás, re-adquirido al volver; liberado al pausar/terminar.
-- [ ] Notificaciones locales al terminar en segundo plano, con permiso pedido en contexto y degradación limpia donde no exista soporte.
-- [ ] Instrucciones de instalación iOS/Android.
-- [ ] Verificación offline (DevTools → offline) e instalación real.
+- [x] `manifest.webmanifest`: `standalone`, `theme-color`, `lang: es`, iconos 192/512 + maskable + apple-touch.
+- [x] `sw.js` a mano: precache del shell, estrategia de actualización con aviso, offline completo.
+- [x] Screen Wake Lock durante la cuenta atrás, re-adquirido al volver; liberado al pausar/terminar.
+- [x] Notificaciones locales al terminar en segundo plano, con permiso pedido en contexto y degradación limpia donde no exista soporte.
+- [x] Instrucciones de instalación iOS/Android.
+- [x] Verificación offline automatizada con Chromium (CDP).
+- [ ] Instalación real en Android e iOS (prueba manual pendiente).
 
 **Criterio de aceptación:** instalable, arranca sin red, mantiene la pantalla encendida durante la serie y avisa al terminar en segundo plano (donde la plataforma lo permita).
 

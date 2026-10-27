@@ -23,6 +23,7 @@ test('los valores por defecto son válidos y seguros', () => {
   assert.equal(DEFAULT_SETTINGS.restSeconds, 60);
   assert.equal(DEFAULT_SETTINGS.autoAdvance, true);
   assert.equal(DEFAULT_SETTINGS.countdownEnabled, false);
+  assert.equal(DEFAULT_SETTINGS.notify, false);
 });
 
 test('la duración se limita a 1–99 minutos', () => {
@@ -78,6 +79,7 @@ test('normaliza ajustes vacíos a los valores por defecto', () => {
     restSeconds: 60,
     autoAdvance: true,
     countdownEnabled: false,
+    notify: false,
   });
 });
 
@@ -106,12 +108,14 @@ test('normaliza los ajustes de entrenamiento', () => {
     restSeconds: 45,
     autoAdvance: false,
     countdownEnabled: true,
+    notify: true,
   });
 
   assert.equal(normalized.restEnabled, true);
   assert.equal(normalized.restSeconds, 45);
   assert.equal(normalized.autoAdvance, false);
   assert.equal(normalized.countdownEnabled, true);
+  assert.equal(normalized.notify, true);
 });
 
 test('los ajustes corruptos se sanean', () => {

@@ -4,7 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <title>SeriesGym</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⏱</text></svg>">
+<meta name="description" content="Temporizador de entrenamiento con series, descansos e historial. Funciona sin conexión.">
+<meta id="themeColorMeta" name="theme-color" content="#1a1a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SeriesGym">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="./src/css/tokens.css">
 <link rel="stylesheet" href="./src/css/base.css">
 <link rel="stylesheet" href="./src/css/components.css">
@@ -53,6 +60,13 @@
       <label for="countdownToggle">Cuenta atrás 3-2-1</label>
       <div class="toggle-wrap">
         <input type="checkbox" id="countdownToggle">
+        <span class="toggle-slider"></span>
+      </div>
+    </div>
+    <div class="setting-row">
+      <label for="notifyToggle">Avisos del sistema</label>
+      <div class="toggle-wrap">
+        <input type="checkbox" id="notifyToggle">
         <span class="toggle-slider"></span>
       </div>
     </div>
@@ -150,6 +164,11 @@
 <div id="toast" class="toast" role="status" hidden>
   <span id="toastMsg"></span>
   <button id="undoBtn" type="button">Deshacer</button>
+</div>
+
+<div id="updateBanner" class="update-banner" role="status" hidden>
+  <span>Nueva versión disponible</span>
+  <button id="reloadBtn" type="button">Recargar</button>
 </div>
 
 <script type="module" src="./src/js/main.js"></script>

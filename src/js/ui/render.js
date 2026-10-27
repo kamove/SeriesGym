@@ -4,6 +4,7 @@ import { nextTheme, resolveTheme } from '../core/settings.js';
 
 const THEME_ICONS = { auto: '🌗', dark: '🌙', light: '☀️' };
 const THEME_LABELS = { auto: 'automático', dark: 'oscuro', light: 'claro' };
+const THEME_COLORS = { dark: '#1a1a2e', light: '#eef0f5' };
 const SOUND_LABELS = { on: 'Sonido activado', off: 'Sonido desactivado' };
 
 export function updateDisplay(els, state) {
@@ -56,7 +57,12 @@ export function updatePhase(els, state) {
 }
 
 export function updateTheme(els, state, prefersDark) {
-  document.documentElement.setAttribute('data-theme', resolveTheme(state.theme, prefersDark));
+  const resolved = resolveTheme(state.theme, prefersDark);
+  document.documentElement.setAttribute('data-theme', resolved);
+
+  const meta = document.getElementById('themeColorMeta');
+  if (meta) meta.setAttribute('content', THEME_COLORS[resolved]);
+
   const next = nextTheme(state.theme);
   els.themeBtn.textContent = THEME_ICONS[state.theme];
   els.themeBtn.setAttribute('aria-label', `Tema: ${THEME_LABELS[state.theme]}. Cambiar a ${THEME_LABELS[next]}`);
@@ -114,6 +120,7 @@ export function syncSettingsUI(els, state) {
   els.restInput.disabled = !state.restEnabled;
   els.autoAdvanceToggle.checked = state.autoAdvance;
   els.countdownToggle.checked = state.countdownEnabled;
+  els.notifyToggle.checked = state.notify;
   els.soundToggle.checked = state.sound;
   els.soundBtn.textContent = state.sound ? '🔊' : '🔇';
   els.soundBtn.setAttribute('aria-label', state.sound ? SOUND_LABELS.on : SOUND_LABELS.off);

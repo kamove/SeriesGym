@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readdir, readFile, stat } from 'node:fs/promises';
-import { extname, join, relative, resolve } from 'node:path';
+import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -71,6 +71,44 @@ for (const reference of references) {
 
 if (!references.some((reference) => reference.includes('tokens.css'))) {
   failures.push('index.html no carga src/css/tokens.css');
+}
+
+const serviceWorkerPath = join(ROOT, 'sw.js');
+if (await exists(serviceWorkerPath)) {
+  const serviceWorker = await readFile(serviceWorkerPath, 'utf8');
+  const precacheBlock = serviceWorker.match(/const PRECACHE = \[([\s\S]*?)\];/);
+
+  if (!precacheBlock) {
+    failures.push('sw.js no define la lista PRECACHE');
+  } else {
+    const entries = [...precacheBlock[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+    const listed = new Set(entries.map((entry) => entry.replace(/^\.\//, '')));
+
+    for (const entry of entries) {
+      const target = entry === './' ? 'index.html' : entry.replace(/^\.\//, '');
+      if (!(await exists(join(ROOT, target)))) {
+        failures.push(`sw.js precarga un archivo que no existe: ${entry}`);
+      }
+    }
+
+    const expected = new Set(['index.html', 'manifest.webmanifest']);
+    for (const directoryName of ['src/js', 'src/css', 'assets/icons']) {
+      const directory = join(ROOT, directoryName);
+      if (await exists(directory)) {
+        for (const file of await walk(directory)) {
+          expected.add(relative(ROOT, file).split(sep).join('/'));
+        }
+      }
+    }
+
+    for (const file of expected) {
+      if (!listed.has(file)) {
+        failures.push(`sw.js no precarga ${file}`);
+      }
+    }
+
+    console.log(`✓ ${entries.length} recursos en la precarga del service worker`);
+  }
 }
 
 if (failures.length > 0) {

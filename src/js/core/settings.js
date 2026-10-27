@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS = {
   restSeconds: 60,
   autoAdvance: true,
   countdownEnabled: false,
+  notify: false,
 };
 
 function toFiniteNumber(value) {
@@ -76,6 +77,7 @@ export function normalizeSettings(raw) {
       typeof source.countdownEnabled === 'boolean'
         ? source.countdownEnabled
         : DEFAULT_SETTINGS.countdownEnabled,
+    notify: typeof source.notify === 'boolean' ? source.notify : DEFAULT_SETTINGS.notify,
   };
 }
 

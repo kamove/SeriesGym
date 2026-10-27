@@ -20,6 +20,14 @@ import {
 } from './storage/history-store.js';
 import { initAudio, playChime } from './platform/audio.js';
 import { vibrate } from './platform/haptics.js';
+import { requestWakeLock, releaseWakeLock } from './platform/wake-lock.js';
+import {
+  notificationPermission,
+  notify,
+  requestNotificationPermission,
+  supportsNotifications,
+} from './platform/notifications.js';
+import { registerServiceWorker, activateUpdate } from './pwa/register-sw.js';
 import * as ui from './ui/render.js';
 import { renderHistory as renderHistoryView, setHistoryStatus } from './ui/history-view.js';
 
@@ -41,6 +49,8 @@ let undoSnapshot = null;
 let clearHistoryArmed = false;
 let clearHistoryTimer = null;
 let historyStatusTimer = null;
+let endTimeout = null;
+let swRegistration = null;
 
 function syncView(force = false) {
   const seconds = Math.ceil(timer.remainingMs / 1000);
@@ -103,6 +113,33 @@ function cancelFrame() {
   }
 }
 
+function clearEndAlarm() {
+  if (endTimeout !== null) {
+    clearTimeout(endTimeout);
+    endTimeout = null;
+  }
+}
+
+function handleEndAlarm() {
+  endTimeout = null;
+  if (!timer.running) return;
+
+  const result = workout.tick();
+  if (result.justEnded) {
+    afterTransition(result.events);
+  } else if (timer.running) {
+    scheduleEndAlarm();
+  }
+}
+
+function scheduleEndAlarm() {
+  clearEndAlarm();
+  if (!timer.running) return;
+
+  const delay = Math.max(0, timer.remainingMs) + 50;
+  endTimeout = setTimeout(handleEndAlarm, Math.min(delay, 2_147_000_000));
+}
+
 function showToast(message, { duration = 2500, undo = false } = {}) {
   clearTimeout(toastTimeout);
   if (!undo) undoSnapshot = null;
@@ -125,6 +162,12 @@ function hasRestStarted(events) {
 
 function restSeconds() {
   return Math.round(workout.config.restMs / 1000);
+}
+
+function maybeNotify(title, body) {
+  if (!state.notify) return;
+  if (document.visibilityState !== 'hidden') return;
+  notify(title, body);
 }
 
 function announcementFor(events) {
@@ -221,6 +264,18 @@ function handleEvents(events, { silent = false } = {}) {
             message: `Prepara la serie ${workout.seriesIndex}.`,
           });
         }
+
+        if (hasRestStarted(events)) {
+          maybeNotify(
+            `Serie ${event.seriesIndex} completada`,
+            `Descanso de ${restSeconds()} segundos`,
+          );
+        } else {
+          maybeNotify(
+            `Serie ${event.seriesIndex} completada`,
+            `Prepara la serie ${workout.seriesIndex}`,
+          );
+        }
         break;
       }
       case 'rest-end': {
@@ -233,6 +288,15 @@ function handleEvents(events, { silent = false } = {}) {
             message: `Toca para empezar la serie ${event.nextSeries}.`,
           });
         }
+
+        if (event.nextSeries) {
+          maybeNotify(
+            'Descanso terminado',
+            event.autoStarted
+              ? `Empieza la serie ${event.nextSeries}`
+              : `Toca para empezar la serie ${event.nextSeries}`,
+          );
+        }
         break;
       }
       case 'workout-complete': {
@@ -244,6 +308,10 @@ function handleEvents(events, { silent = false } = {}) {
           title: '¡Entrenamiento completado!',
           message: `Has completado las ${workout.config.seriesCount} series.`,
         });
+        maybeNotify(
+          '¡Entrenamiento completado!',
+          `Has completado ${workout.config.seriesCount} series`,
+        );
         break;
       }
       default:
@@ -267,9 +335,13 @@ function afterTransition(events, { silent = false, renderSeries = true } = {}) {
   updateSettingsHint();
 
   if (timer.running) {
+    requestWakeLock();
     scheduleFrame();
+    scheduleEndAlarm();
   } else {
+    releaseWakeLock();
     cancelFrame();
+    clearEndAlarm();
   }
 }
 
@@ -299,6 +371,8 @@ function startTimer() {
 function pauseTimer() {
   workout.pause();
   cancelFrame();
+  clearEndAlarm();
+  releaseWakeLock();
   syncView(true);
   persistSession();
 }
@@ -340,7 +414,15 @@ function undoReset() {
   updateSettingsHint();
   ui.announce(els, 'Reinicio deshecho.');
   els.timer.focus();
-  if (timer.running) scheduleFrame();
+
+  if (timer.running) {
+    requestWakeLock();
+    scheduleFrame();
+    scheduleEndAlarm();
+  } else {
+    releaseWakeLock();
+    clearEndAlarm();
+  }
 }
 
 function handleSerieClick(button) {
@@ -547,6 +629,32 @@ function toggleSound() {
   }
 }
 
+async function handleNotifyToggle() {
+  if (!els.notifyToggle.checked) {
+    state.notify = false;
+    saveState(state);
+    return;
+  }
+
+  const granted = await requestNotificationPermission();
+  state.notify = granted;
+  els.notifyToggle.checked = granted;
+
+  if (!granted) {
+    showToast('No se concedió permiso para los avisos');
+  }
+  saveState(state);
+}
+
+function setupPwa() {
+  registerServiceWorker({
+    onUpdateReady: (registration) => {
+      swRegistration = registration;
+      els.updateBanner.hidden = false;
+    },
+  });
+}
+
 function resync() {
   if (!workout) return;
 
@@ -562,7 +670,9 @@ function resync() {
   }
 
   syncView(true);
+  requestWakeLock();
   scheduleFrame();
+  scheduleEndAlarm();
 }
 
 function onVisibilityChange() {
@@ -570,6 +680,8 @@ function onVisibilityChange() {
     resync();
   } else {
     persistSession();
+    // El sistema puede liberar el wake lock al ocultar la página; se vuelve a
+    // pedir al regresar (resync).
   }
 }
 
@@ -625,6 +737,10 @@ function bindEvents() {
   els.themeBtn.addEventListener('click', cycleTheme);
   els.settingsBtn.addEventListener('click', toggleSettings);
   els.soundBtn.addEventListener('click', toggleSound);
+  els.notifyToggle.addEventListener('change', handleNotifyToggle);
+  els.reloadBtn.addEventListener('click', () => {
+    if (swRegistration) activateUpdate(swRegistration);
+  });
   els.modalClose.addEventListener('click', closeModal);
   els.modal.addEventListener('click', (event) => {
     if (event.target === els.modal) closeModal();
@@ -690,6 +806,7 @@ function cacheElements() {
   els.restToggle = document.getElementById('restToggle');
   els.autoAdvanceToggle = document.getElementById('autoAdvanceToggle');
   els.countdownToggle = document.getElementById('countdownToggle');
+  els.notifyToggle = document.getElementById('notifyToggle');
   els.soundToggle = document.getElementById('soundToggle');
   els.volumeInput = document.getElementById('volumeInput');
   els.volumeValue = document.getElementById('volumeValue');
@@ -722,6 +839,8 @@ function cacheElements() {
   els.importBtn = document.getElementById('importBtn');
   els.clearHistoryBtn = document.getElementById('clearHistoryBtn');
   els.importFile = document.getElementById('importFile');
+  els.updateBanner = document.getElementById('updateBanner');
+  els.reloadBtn = document.getElementById('reloadBtn');
 }
 
 function init() {
@@ -736,6 +855,7 @@ function init() {
     restSeconds: saved.restSeconds,
     autoAdvance: saved.autoAdvance,
     countdownEnabled: saved.countdownEnabled,
+    notify: saved.notify && notificationPermission() === 'granted',
     sound: saved.sound,
     volume: saved.volume,
     theme: saved.theme,
@@ -770,12 +890,14 @@ function init() {
   }
 
   applyTheme();
+  els.notifyToggle.disabled = !supportsNotifications();
   ui.syncSettingsUI(els, state);
   syncView(true);
   ui.renderSeries(els, state);
   updateSettingsHint();
   bindEvents();
   initHistory();
+  setupPwa();
 
   if (!restored) return;
 

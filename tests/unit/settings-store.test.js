@@ -29,6 +29,7 @@ test('sin datos guardados devuelve los valores por defecto', () => {
   assert.equal(saved.restSeconds, 60);
   assert.equal(saved.autoAdvance, true);
   assert.equal(saved.countdownEnabled, false);
+  assert.equal(saved.notify, false);
   assert.deepEqual(saved.completed, []);
 });
 
@@ -43,6 +44,7 @@ test('guarda y recupera el estado completo', () => {
     restSeconds: 45,
     autoAdvance: false,
     countdownEnabled: true,
+    notify: true,
     completed: new Set([1, 3]),
   });
 
@@ -56,6 +58,7 @@ test('guarda y recupera el estado completo', () => {
   assert.equal(saved.restSeconds, 45);
   assert.equal(saved.autoAdvance, false);
   assert.equal(saved.countdownEnabled, true);
+  assert.equal(saved.notify, true);
   assert.deepEqual(saved.completed, [1, 3]);
   assert.equal(JSON.parse(localStorage.getItem(STORAGE_KEY)).version, SETTINGS_VERSION);
 });
@@ -102,6 +105,7 @@ test('migra ajustes antiguos sin versión y conserva el tema', () => {
   assert.equal(saved.volume, DEFAULT_SETTINGS.volume);
   assert.equal(saved.restEnabled, false);
   assert.equal(saved.restSeconds, DEFAULT_SETTINGS.restSeconds);
+  assert.equal(saved.notify, false);
   assert.deepEqual(saved.completed, [2]);
 });
 
@@ -142,6 +146,7 @@ test('si el almacenamiento falla, guardar no lanza', () => {
       restSeconds: 60,
       autoAdvance: true,
       countdownEnabled: false,
+      notify: false,
       completed: new Set(),
     }),
   );
