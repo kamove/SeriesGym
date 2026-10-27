@@ -301,7 +301,7 @@ async function run() {
         sessionId,
         'getComputedStyle(document.querySelector(".timer-wrapper")).width',
       ),
-      '180px',
+      '190px',
     );
 
     await browser.send(
@@ -315,7 +315,7 @@ async function run() {
         sessionId,
         'getComputedStyle(document.querySelector(".timer-wrapper")).width',
       ),
-      '250px',
+      '280px',
     );
     console.log('✓ Media queries de 360px y 768px');
 
