@@ -22,13 +22,12 @@
   text-transform: uppercase;
 }
 
-[data-phase="work"] .phase-badge {
+[data-phase="ready"] .phase-badge {
   color: var(--primary);
   border-color: var(--primary);
 }
 
-[data-phase="rest"] .phase-badge,
-[data-phase="countdown"] .phase-badge {
+[data-phase="rest"] .phase-badge {
   color: var(--rest);
   border-color: var(--rest);
 }
@@ -38,13 +37,11 @@
   border-color: var(--success);
 }
 
-[data-phase="rest"] .progress-fill,
-[data-phase="countdown"] .progress-fill {
+[data-phase="rest"] .progress-fill {
   stroke: var(--rest);
 }
 
-[data-phase="rest"] .timer.running,
-[data-phase="countdown"] .timer.running {
+[data-phase="rest"] .timer.running {
   box-shadow: 0 0 20px var(--glow-rest);
 }
 
@@ -65,10 +62,6 @@
   stroke: var(--primary);
   stroke-width: 6;
   stroke-linecap: round;
-}
-
-.progress-fill.is-full {
-  stroke-linecap: butt;
 }
 
 .timer {
@@ -135,6 +128,10 @@
 
 .serie-btn:hover {
   border-color: var(--success);
+}
+
+.serie-btn.next:not(.completed) {
+  border-color: var(--primary);
 }
 
 .serie-btn:focus-visible {

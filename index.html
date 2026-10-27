@@ -31,37 +31,12 @@
 <div id="settingsPanel" class="settings-panel" role="region" aria-label="Ajustes" inert>
   <div class="settings-panel-inner">
     <div class="setting-row">
-      <label for="durationInput">Duración (min)</label>
+      <label for="durationInput">Descanso (min)</label>
       <input type="number" id="durationInput" min="1" max="99" value="3">
     </div>
     <div class="setting-row">
       <label for="seriesInput">Series</label>
       <input type="number" id="seriesInput" min="1" max="20" value="3">
-    </div>
-    <div class="setting-row">
-      <label for="restToggle">Descanso entre series</label>
-      <div class="toggle-wrap">
-        <input type="checkbox" id="restToggle">
-        <span class="toggle-slider"></span>
-      </div>
-    </div>
-    <div class="setting-row">
-      <label for="restInput">Descanso (s)</label>
-      <input type="number" id="restInput" min="5" max="600" step="5" value="60">
-    </div>
-    <div class="setting-row">
-      <label for="autoAdvanceToggle">Auto-avance</label>
-      <div class="toggle-wrap">
-        <input type="checkbox" id="autoAdvanceToggle" checked>
-        <span class="toggle-slider"></span>
-      </div>
-    </div>
-    <div class="setting-row">
-      <label for="countdownToggle">Cuenta atrás 3-2-1</label>
-      <div class="toggle-wrap">
-        <input type="checkbox" id="countdownToggle">
-        <span class="toggle-slider"></span>
-      </div>
     </div>
     <div class="setting-row">
       <label for="notifyToggle">Avisos del sistema</label>
@@ -84,7 +59,7 @@
         <output id="volumeValue" for="volumeInput">70%</output>
       </div>
     </div>
-    <p id="settingsHint" class="settings-hint" role="status" hidden>Se aplicará al empezar la próxima serie.</p>
+    <p id="settingsHint" class="settings-hint" role="status" hidden>Se aplicará en el próximo descanso.</p>
   </div>
 </div>
 
@@ -93,7 +68,7 @@
 <div class="timer-wrapper">
   <svg class="progress-ring" viewBox="0 0 200 200" aria-hidden="true">
     <circle class="progress-bg" cx="100" cy="100" r="92"/>
-    <circle class="progress-fill" id="progressFill" cx="100" cy="100" r="92" stroke-dasharray="578.05" stroke-dashoffset="0"/>
+    <circle class="progress-fill" id="progressFill" cx="100" cy="100" r="92" stroke-dasharray="580.05" stroke-dashoffset="0"/>
   </svg>
   <button id="timer" class="timer" aria-keyshortcuts="Space" aria-label="Temporizador 3:00, toca para iniciar">03:00</button>
 </div>

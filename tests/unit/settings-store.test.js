@@ -25,10 +25,6 @@ test('sin datos guardados devuelve los valores por defecto', () => {
   assert.equal(saved.sound, true);
   assert.equal(saved.volume, DEFAULT_SETTINGS.volume);
   assert.equal(saved.theme, 'auto');
-  assert.equal(saved.restEnabled, false);
-  assert.equal(saved.restSeconds, 60);
-  assert.equal(saved.autoAdvance, true);
-  assert.equal(saved.countdownEnabled, false);
   assert.equal(saved.notify, false);
   assert.deepEqual(saved.completed, []);
 });
@@ -40,10 +36,6 @@ test('guarda y recupera el estado completo', () => {
     sound: false,
     volume: 0.4,
     theme: 'light',
-    restEnabled: true,
-    restSeconds: 45,
-    autoAdvance: false,
-    countdownEnabled: true,
     notify: true,
     completed: new Set([1, 3]),
   });
@@ -54,10 +46,6 @@ test('guarda y recupera el estado completo', () => {
   assert.equal(saved.sound, false);
   assert.equal(saved.volume, 0.4);
   assert.equal(saved.theme, 'light');
-  assert.equal(saved.restEnabled, true);
-  assert.equal(saved.restSeconds, 45);
-  assert.equal(saved.autoAdvance, false);
-  assert.equal(saved.countdownEnabled, true);
   assert.equal(saved.notify, true);
   assert.deepEqual(saved.completed, [1, 3]);
   assert.equal(JSON.parse(localStorage.getItem(STORAGE_KEY)).version, SETTINGS_VERSION);
@@ -81,20 +69,29 @@ test('un JSON corrupto no rompe la carga', () => {
 test('los valores fuera de rango se recortan en vez de romper', () => {
   localStorage.setItem(
     STORAGE_KEY,
-    JSON.stringify({ duration: 0, seriesCount: 500, volume: 9, theme: 'neón', restSeconds: 1 }),
+    JSON.stringify({ duration: 0, seriesCount: 500, volume: 9, theme: 'neón' }),
   );
   const saved = loadSavedState();
   assert.equal(saved.duration, 1);
   assert.equal(saved.seriesCount, 20);
   assert.equal(saved.volume, 1);
   assert.equal(saved.theme, 'auto');
-  assert.equal(saved.restSeconds, 5);
 });
 
 test('migra ajustes antiguos sin versión y conserva el tema', () => {
   localStorage.setItem(
     STORAGE_KEY,
-    JSON.stringify({ duration: 7, seriesCount: 2, sound: false, theme: 'dark', completed: [2] }),
+    JSON.stringify({
+      duration: 7,
+      seriesCount: 2,
+      sound: false,
+      theme: 'dark',
+      completed: [2],
+      restEnabled: true,
+      restSeconds: 30,
+      autoAdvance: false,
+      countdownEnabled: true,
+    }),
   );
 
   const saved = loadSavedState();
@@ -103,9 +100,8 @@ test('migra ajustes antiguos sin versión y conserva el tema', () => {
   assert.equal(saved.sound, false);
   assert.equal(saved.theme, 'dark');
   assert.equal(saved.volume, DEFAULT_SETTINGS.volume);
-  assert.equal(saved.restEnabled, false);
-  assert.equal(saved.restSeconds, DEFAULT_SETTINGS.restSeconds);
   assert.equal(saved.notify, false);
+  assert.equal('restEnabled' in saved, false);
   assert.deepEqual(saved.completed, [2]);
 });
 
@@ -142,10 +138,6 @@ test('si el almacenamiento falla, guardar no lanza', () => {
       sound: true,
       volume: 0.7,
       theme: 'auto',
-      restEnabled: false,
-      restSeconds: 60,
-      autoAdvance: true,
-      countdownEnabled: false,
       notify: false,
       completed: new Set(),
     }),

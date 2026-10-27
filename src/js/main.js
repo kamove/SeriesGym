@@ -4,7 +4,6 @@ import { createWorkout } from './core/workout.js';
 import { createSessionTracker } from './core/session-tracker.js';
 import {
   clampDuration,
-  clampRestSeconds,
   clampSeriesCount,
   clampVolume,
   nextTheme,
@@ -43,9 +42,9 @@ let frameId = null;
 let lastSecond = null;
 let lastRunning = null;
 let lastPhaseKey = null;
-let lastCountdownSecond = null;
 let toastTimeout = null;
 let undoSnapshot = null;
+let undoTracker = null;
 let clearHistoryArmed = false;
 let clearHistoryTimer = null;
 let historyStatusTimer = null;
@@ -60,6 +59,7 @@ function syncView(force = false) {
   state.phase = phase;
   state.seriesIndex = workout.seriesIndex;
   state.seriesCount = workout.config.seriesCount;
+  state.finalRest = workout.finalRest;
   state.completed = workout.completed;
   state.totalTime = timer.totalMs / 1000;
   state.timeLeft = seconds;
@@ -73,7 +73,7 @@ function syncView(force = false) {
     ui.setRunningVisual(els, isRunning);
   }
 
-  const phaseKey = `${phase}|${state.seriesIndex}|${state.seriesCount}`;
+  const phaseKey = `${phase}|${state.seriesIndex}|${state.seriesCount}|${state.finalRest}`;
   if (force || phaseKey !== lastPhaseKey) {
     lastPhaseKey = phaseKey;
     ui.updatePhase(els, state);
@@ -82,13 +82,6 @@ function syncView(force = false) {
   if (!reducedMotion.matches || displayChanged) {
     ui.updateProgress(els, timer.ratio);
   }
-
-  if (phase === 'countdown' && seconds > 0 && seconds !== lastCountdownSecond) {
-    lastCountdownSecond = seconds;
-    if (state.sound) playChime('countdown', state.volume);
-  } else if (phase !== 'countdown') {
-    lastCountdownSecond = null;
-  }
 }
 
 function applyTheme() {
@@ -96,7 +89,7 @@ function applyTheme() {
 }
 
 function updateSettingsHint() {
-  const pending = workout.phase === 'work' && timer.totalMs !== workout.config.workMs;
+  const pending = workout.phase === 'rest' && timer.totalMs !== workout.config.restMs;
   ui.updateSettingsHint(els, pending);
 }
 
@@ -146,22 +139,27 @@ function showToast(message, { duration = 2500, undo = false } = {}) {
   ui.showToast(els, message, { undo });
   toastTimeout = setTimeout(() => {
     ui.hideToast(els);
-    if (undo) undoSnapshot = null;
+    if (undo) {
+      undoSnapshot = null;
+      undoTracker = null;
+    }
   }, duration);
 }
 
 function clearUndo() {
   undoSnapshot = null;
+  undoTracker = null;
   clearTimeout(toastTimeout);
   ui.hideToast(els);
 }
 
-function hasRestStarted(events) {
-  return events.some((event) => event.type === 'rest-start');
+function restMinutes() {
+  return Math.round(workout.config.restMs / 60000);
 }
 
-function restSeconds() {
-  return Math.round(workout.config.restMs / 1000);
+function restLabel() {
+  const minutes = restMinutes();
+  return `${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`;
 }
 
 function maybeNotify(title, body) {
@@ -173,41 +171,28 @@ function maybeNotify(title, body) {
 function announcementFor(events) {
   const complete = events.find((event) => event.type === 'workout-complete');
   if (complete) {
-    return `Entrenamiento completado. ${workout.config.seriesCount} series.`;
+    const total = workout.config.seriesCount;
+    return `Entrenamiento completado. ${total} ${total === 1 ? 'serie' : 'series'}.`;
   }
 
   const restEnd = events.find((event) => event.type === 'rest-end');
   if (restEnd) {
-    if (restEnd.skipped) {
-      return `Descanso saltado. Empieza la serie ${restEnd.nextSeries}.`;
-    }
-    return restEnd.autoStarted
-      ? `Descanso terminado. Empieza la serie ${restEnd.nextSeries}.`
-      : `Descanso terminado. Toca para empezar la serie ${restEnd.nextSeries}.`;
-  }
-
-  const series = events.find((event) => event.type === 'series-complete');
-  if (series) {
-    return hasRestStarted(events)
-      ? `Serie ${series.seriesIndex} completada. Descanso de ${restSeconds()} segundos.`
-      : `Serie ${series.seriesIndex} completada. Prepara la serie ${workout.seriesIndex}.`;
+    if (!restEnd.nextSeries) return 'Descanso terminado.';
+    return restEnd.skipped
+      ? `Descanso saltado. Haz la serie ${restEnd.nextSeries}.`
+      : `Descanso terminado. Haz la serie ${restEnd.nextSeries}.`;
   }
 
   const marked = events.find((event) => event.type === 'series-marked');
   if (marked) {
-    return hasRestStarted(events)
-      ? `Serie ${marked.seriesIndex} completada. Descanso de ${restSeconds()} segundos.`
-      : `Serie ${marked.seriesIndex} completada.`;
+    return marked.allDone
+      ? `Serie ${marked.seriesIndex} completada. Descanso final de ${restLabel()}.`
+      : `Serie ${marked.seriesIndex} completada. Descanso de ${restLabel()}.`;
   }
 
   const unmarked = events.find((event) => event.type === 'series-unmarked');
   if (unmarked) {
     return `Serie ${unmarked.seriesIndex} pendiente.`;
-  }
-
-  const countdown = events.find((event) => event.type === 'countdown-start');
-  if (countdown) {
-    return `Cuenta atrás para la serie ${countdown.seriesIndex}.`;
   }
 
   return '';
@@ -225,15 +210,10 @@ function recordSession(record) {
 
 function trackEvents(events) {
   for (const event of events) {
-    if (event.type === 'countdown-start') {
+    if (event.type === 'rest-start') {
       tracker.beginSession();
-    } else if (event.type === 'work-start') {
-      tracker.beginSession();
-      tracker.beginSeries(event.seriesIndex);
-    } else if (event.type === 'resumed' && workout.phase === 'work' && timer.running) {
-      tracker.beginSession();
-      tracker.beginSeries(workout.seriesIndex);
-    } else if (event.type === 'series-complete' || event.type === 'series-marked') {
+      if (event.seriesIndex > 0) tracker.beginSeries(event.seriesIndex);
+    } else if (event.type === 'rest-end') {
       tracker.endSeries(event.seriesIndex);
     } else if (event.type === 'series-unmarked') {
       tracker.removeSeries(event.seriesIndex);
@@ -251,71 +231,46 @@ function handleEvents(events, { silent = false } = {}) {
   trackEvents(events);
 
   for (const event of events) {
-    switch (event.type) {
-      case 'series-complete': {
-        if (event.allDone) break;
-        if (!silent) {
-          if (state.sound) playChime('set', state.volume);
-          vibrate();
-        }
-        if (!hasRestStarted(events)) {
-          ui.showModal(els, {
-            title: `¡Serie ${event.seriesIndex} completada!`,
-            message: `Prepara la serie ${workout.seriesIndex}.`,
-          });
-        }
-
-        if (hasRestStarted(events)) {
-          maybeNotify(
-            `Serie ${event.seriesIndex} completada`,
-            `Descanso de ${restSeconds()} segundos`,
-          );
-        } else {
-          maybeNotify(
-            `Serie ${event.seriesIndex} completada`,
-            `Prepara la serie ${workout.seriesIndex}`,
-          );
-        }
-        break;
+    if (event.type === 'rest-end' && !events.some((item) => item.type === 'workout-complete')) {
+      if (!silent) {
+        if (state.sound) playChime('rest', state.volume);
+        vibrate();
       }
-      case 'rest-end': {
-        if (!silent && state.sound) playChime('rest', state.volume);
-        if (event.autoStarted) {
-          showToast(event.skipped ? 'Descanso saltado' : 'Descanso terminado');
-        } else if (event.nextSeries) {
-          ui.showModal(els, {
-            title: 'Descanso terminado',
-            message: `Toca para empezar la serie ${event.nextSeries}.`,
-          });
-        }
 
-        if (event.nextSeries) {
-          maybeNotify(
-            'Descanso terminado',
-            event.autoStarted
-              ? `Empieza la serie ${event.nextSeries}`
-              : `Toca para empezar la serie ${event.nextSeries}`,
-          );
-        }
-        break;
-      }
-      case 'workout-complete': {
-        if (!silent) {
-          if (state.sound) playChime('complete', state.volume);
-          vibrate();
-        }
+      if (event.skipped) {
+        showToast('Descanso saltado');
+      } else if (event.nextSeries) {
         ui.showModal(els, {
-          title: '¡Entrenamiento completado!',
-          message: `Has completado las ${workout.config.seriesCount} series.`,
+          title: 'Descanso terminado',
+          message: `Haz la serie ${event.nextSeries} y márcala al terminar.`,
         });
-        maybeNotify(
-          '¡Entrenamiento completado!',
-          `Has completado ${workout.config.seriesCount} series`,
-        );
-        break;
       }
-      default:
-        break;
+
+      if (event.nextSeries) {
+        maybeNotify(
+          event.skipped ? 'Descanso saltado' : 'Descanso terminado',
+          `Haz la serie ${event.nextSeries}`,
+        );
+      }
+    }
+
+    if (event.type === 'workout-complete') {
+      if (!silent) {
+        if (state.sound) playChime('complete', state.volume);
+        vibrate();
+      }
+      const total = workout.config.seriesCount;
+      ui.showModal(els, {
+        title: '¡Entrenamiento completado!',
+        message:
+          total === 1
+            ? 'Has completado 1 serie.'
+            : `Has completado las ${total} series.`,
+      });
+      maybeNotify(
+        '¡Entrenamiento completado!',
+        `Has completado ${total} ${total === 1 ? 'serie' : 'series'}`,
+      );
     }
   }
 
@@ -325,12 +280,12 @@ function handleEvents(events, { silent = false } = {}) {
 
 function afterTransition(events, { silent = false, renderSeries = true } = {}) {
   handleEvents(events, { silent });
+  syncView(true);
   if (renderSeries) {
     ui.renderSeries(els, state);
   } else {
-    ui.updateSeriesInfo(els, state);
+    ui.syncSeriesButtons(els, state);
   }
-  syncView(true);
   persistSession();
   updateSettingsHint();
 
@@ -396,6 +351,7 @@ function resetAll() {
   clearUndo();
   cancelFrame();
   undoSnapshot = workout.snapshot();
+  undoTracker = tracker.snapshot();
   afterTransition(workout.reset(), { silent: true });
   saveState(state);
   showToast('Entrenamiento reiniciado', { duration: 5000, undo: true });
@@ -405,7 +361,9 @@ function undoReset() {
   if (!undoSnapshot) return;
   clearTimeout(toastTimeout);
   workout.restore(undoSnapshot);
+  tracker.restore(undoTracker);
   undoSnapshot = null;
+  undoTracker = null;
   ui.hideToast(els);
   ui.renderSeries(els, state);
   syncView(true);
@@ -430,12 +388,6 @@ function handleSerieClick(button) {
   closeSettingsIfOpen();
   const number = Number(button.dataset.serie);
   const events = workout.markSeries(number);
-  const completed = workout.completed.has(number);
-
-  button.classList.toggle('completed', completed);
-  button.setAttribute('aria-pressed', String(completed));
-  button.setAttribute('aria-label', `Serie ${number}`);
-
   afterTransition(events, { renderSeries: false });
   saveState(state);
 }
@@ -584,22 +536,14 @@ function applySettings() {
   const previousSound = state.sound;
 
   const config = {
-    workMs: clampDuration(els.durationInput.value, state.duration) * 60000,
-    restMs: clampRestSeconds(els.restInput.value, state.restSeconds) * 1000,
+    restMs: clampDuration(els.durationInput.value, state.duration) * 60000,
     seriesCount: clampSeriesCount(els.seriesInput.value, state.seriesCount),
-    restEnabled: els.restToggle.checked,
-    autoAdvance: els.autoAdvanceToggle.checked,
-    countdownEnabled: els.countdownToggle.checked,
   };
   const newVolume = clampVolume(Number(els.volumeInput.value) / 100, state.volume);
   const newSound = els.soundToggle.checked;
 
-  state.duration = config.workMs / 60000;
-  state.restSeconds = config.restMs / 1000;
+  state.duration = config.restMs / 60000;
   state.seriesCount = config.seriesCount;
-  state.restEnabled = config.restEnabled;
-  state.autoAdvance = config.autoAdvance;
-  state.countdownEnabled = config.countdownEnabled;
   state.volume = newVolume;
   state.sound = newSound;
 
@@ -769,10 +713,7 @@ function bindEvents() {
   for (const input of [
     els.durationInput,
     els.seriesInput,
-    els.restInput,
-    els.restToggle,
-    els.autoAdvanceToggle,
-    els.countdownToggle,
+    els.notifyToggle,
     els.soundToggle,
   ]) {
     input.addEventListener('change', applySettings);
@@ -802,16 +743,12 @@ function cacheElements() {
   els.settingsPanel = document.getElementById('settingsPanel');
   els.durationInput = document.getElementById('durationInput');
   els.seriesInput = document.getElementById('seriesInput');
-  els.restInput = document.getElementById('restInput');
-  els.restToggle = document.getElementById('restToggle');
-  els.autoAdvanceToggle = document.getElementById('autoAdvanceToggle');
-  els.countdownToggle = document.getElementById('countdownToggle');
   els.notifyToggle = document.getElementById('notifyToggle');
   els.soundToggle = document.getElementById('soundToggle');
+  els.soundBtn = document.getElementById('soundBtn');
   els.volumeInput = document.getElementById('volumeInput');
   els.volumeValue = document.getElementById('volumeValue');
   els.settingsHint = document.getElementById('settingsHint');
-  els.soundBtn = document.getElementById('soundBtn');
   els.modal = document.getElementById('modal');
   els.modalTitle = document.getElementById('modalTitle');
   els.modalMsg = document.getElementById('modalMsg');
@@ -845,16 +782,12 @@ function cacheElements() {
 
 function init() {
   cacheElements();
-  els.progressFill.setAttribute('stroke-dasharray', CIRCUMFERENCE);
+  els.progressFill.setAttribute('stroke-dasharray', CIRCUMFERENCE + 2);
 
   const saved = loadSavedState();
   state = {
     duration: saved.duration,
     seriesCount: saved.seriesCount,
-    restEnabled: saved.restEnabled,
-    restSeconds: saved.restSeconds,
-    autoAdvance: saved.autoAdvance,
-    countdownEnabled: saved.countdownEnabled,
     notify: saved.notify && notificationPermission() === 'granted',
     sound: saved.sound,
     volume: saved.volume,
@@ -865,17 +798,14 @@ function init() {
     isRunning: false,
     phase: 'idle',
     seriesIndex: 0,
+    finalRest: false,
   };
 
   timer = createTimer(() => Date.now());
   tracker = createSessionTracker(() => Date.now());
   const config = {
-    workMs: state.duration * 60000,
-    restMs: state.restSeconds * 1000,
+    restMs: state.duration * 60000,
     seriesCount: state.seriesCount,
-    restEnabled: state.restEnabled,
-    autoAdvance: state.autoAdvance,
-    countdownEnabled: state.countdownEnabled,
   };
   workout = createWorkout({ timer, config });
 

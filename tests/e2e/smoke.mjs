@@ -481,6 +481,11 @@ async function run() {
     console.log('✓ Sesión pausada, ajustes, tema y sonido persisten tras recargar');
 
     await reloadWithSession({
+      phase: 'rest',
+      seriesIndex: 2,
+      restSeries: 2,
+      finalRest: false,
+      completed: [2],
       totalMs: 120000,
       remainingMs: 60000,
       running: true,
@@ -494,27 +499,33 @@ async function run() {
       ),
       true,
     );
+    assert.equal(await textOf(browser, sessionId, '#phaseBadge'), 'Descanso');
     const restoredRunningAt = await textOf(browser, sessionId, '#timer');
     assert.ok(['01:00', '00:59'].includes(restoredRunningAt), restoredRunningAt);
     await delay(1200);
     assert.notEqual(await textOf(browser, sessionId, '#timer'), restoredRunningAt);
-    console.log('✓ Una sesión en marcha se restaura y sigue corriendo');
+    console.log('✓ Un descanso en marcha se restaura y sigue corriendo');
 
     await reloadWithSession({
+      phase: 'rest',
+      seriesIndex: 1,
+      restSeries: 1,
+      finalRest: false,
+      completed: [1],
       totalMs: 120000,
       remainingMs: 5000,
       running: true,
       endsAt: Date.now() - 3000,
     });
-    assert.equal(
-      await evaluate(
-        browser,
-        sessionId,
-        'document.getElementById("modal").open',
-      ),
-      true,
+    await waitFor(
+      async () =>
+        (await evaluate(browser, sessionId, 'document.getElementById("modal").open')) ===
+        true,
+      { message: 'no avisó del fin del descanso', timeout: 5000 },
     );
+    assert.equal(await textOf(browser, sessionId, '#modalTitle'), 'Descanso terminado');
     assert.equal(await textOf(browser, sessionId, '#timer'), '02:00');
+    assert.equal(await textOf(browser, sessionId, '#phaseBadge'), 'Serie 2 de 3');
     const storedSession = await evaluate(
       browser,
       sessionId,
@@ -522,24 +533,17 @@ async function run() {
     );
     assert.equal(storedSession.running, false);
     assert.equal(storedSession.remainingMs, 120000);
-    console.log('✓ Una sesión expirada avisa una sola vez y deja el timer listo');
+    console.log('✓ Un descanso expirado deja listo para la siguiente serie');
 
     await click(browser, sessionId, '#modalClose');
     await reload();
     assert.equal(
-      await evaluate(
-        browser,
-        sessionId,
-        'document.getElementById("modal").open',
-      ),
+      await evaluate(browser, sessionId, 'document.getElementById("modal").open'),
       false,
     );
     assert.equal(await textOf(browser, sessionId, '#timer'), '02:00');
 
-    // Estado limpio: con el auto-avance, marcar la última serie ya completa.
-    await click(browser, sessionId, '#resetBtn');
-    assert.equal(await textOf(browser, sessionId, '#timer'), '02:00');
-
+    // La duración no se aplica al descanso que ya está en marcha.
     await click(browser, sessionId, '#timer');
     await waitFor(async () => (await textOf(browser, sessionId, '#timer')) === '01:59', {
       message: 'la cuenta atrás no avanzó',
@@ -562,11 +566,11 @@ async function run() {
       await evaluate(browser, sessionId, 'document.getElementById("settingsHint").hidden'),
       false,
     );
-    console.log('✓ Cambiar la duración con una sesión en curso no reinicia');
+    console.log('✓ Cambiar la duración no reinicia el descanso en curso');
 
-    await click(browser, sessionId, '[data-serie="1"]');
+    await click(browser, sessionId, '[data-serie="2"]');
     assert.equal(await textOf(browser, sessionId, '#timer'), '03:00');
-    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 1 de 3');
+    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 2 de 3');
     assert.equal(
       await evaluate(browser, sessionId, 'document.getElementById("settingsHint").hidden'),
       true,
@@ -591,7 +595,7 @@ async function run() {
       await evaluate(browser, sessionId, 'document.querySelectorAll(".serie-btn").length'),
       2,
     );
-    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 1 de 2');
+    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 2 de 2 · descanso final');
     assert.equal(await textOf(browser, sessionId, '#timer'), pausedAfterChange);
 
     await evaluate(
@@ -625,93 +629,48 @@ async function run() {
       2,
     );
 
-    const workoutSettings = {
-      version: 1,
-      theme: 'dark',
-      sound: false,
-      volume: 0,
-      duration: 1,
-      seriesCount: 2,
-      restEnabled: true,
-      restSeconds: 5,
-      autoAdvance: true,
-      countdownEnabled: false,
-      completed: [],
-    };
-
     await reloadWithStorage({
-      settings: workoutSettings,
-      session: {
-        phase: 'work',
-        seriesIndex: 1,
+      settings: {
+        version: 1,
+        theme: 'dark',
+        sound: false,
+        volume: 0,
+        duration: 1,
+        seriesCount: 1,
+        notify: false,
         completed: [],
-        totalMs: 1200,
-        remainingMs: 1200,
-        running: true,
-        endsAt: Date.now() + 1200,
+      },
+      session: {
+        phase: 'idle',
+        seriesIndex: 1,
+        restSeries: 0,
+        finalRest: false,
+        completed: [],
+        totalMs: 60000,
+        remainingMs: 60000,
+        running: false,
+        endsAt: null,
       },
     });
 
-    await waitFor(async () => (await textOf(browser, sessionId, '#phaseBadge')) === 'Descanso', {
-      message: 'la serie no pasó a descanso',
-      timeout: 6000,
-    });
+    await click(browser, sessionId, '[data-serie="1"]');
+    assert.equal(await textOf(browser, sessionId, '#phaseBadge'), 'Descanso final');
+    assert.equal(await textOf(browser, sessionId, '#timer'), '01:00');
     assert.equal(
-      await evaluate(browser, sessionId, 'document.documentElement.dataset.phase'),
-      'rest',
+      await textOf(browser, sessionId, '#seriesInfo'),
+      'Series: 1 de 1 · descanso final',
     );
-    assert.match(await textOf(browser, sessionId, '#timer'), /^00:0[45]$/);
-    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 1 de 2');
     assert.equal(
-      await evaluate(browser, sessionId, 'document.getElementById("skipBtn").hidden'),
+      await evaluate(browser, sessionId, 'document.getElementById("modal").open'),
       false,
     );
-    assert.equal(await textOf(browser, sessionId, '#skipBtn'), 'Saltar descanso');
-    console.log('✓ La serie pasa a descanso automáticamente');
+    console.log('✓ Marcar la última serie no completa hasta acabar su descanso');
 
-    await click(browser, sessionId, '#skipBtn');
-    assert.equal(await textOf(browser, sessionId, '#phaseBadge'), 'Serie 2 de 2');
-    assert.equal(await textOf(browser, sessionId, '#timer'), '01:00');
-    assert.equal(
-      await evaluate(browser, sessionId, 'document.getElementById("skipBtn").hidden'),
-      true,
-    );
-    console.log('✓ Saltar el descanso arranca la siguiente serie');
-
-    await reloadWithStorage({
-      settings: { ...workoutSettings, countdownEnabled: true },
-      session: {
-        phase: 'rest',
-        seriesIndex: 1,
-        completed: [1],
-        totalMs: 5000,
-        remainingMs: 700,
-        running: true,
-        endsAt: Date.now() + 700,
-      },
+    await waitFor(async () => (await textOf(browser, sessionId, '#timer')) === '00:59', {
+      message: 'el descanso final no avanzó',
     });
-
-    await waitFor(
-      async () => (await textOf(browser, sessionId, '#phaseBadge')) === 'Preparado',
-      { message: 'no apareció la cuenta atrás', timeout: 6000 },
-    );
-    assert.match(await textOf(browser, sessionId, '#timer'), /^[123]$/);
-    assert.equal(await textOf(browser, sessionId, '#skipBtn'), 'Saltar cuenta atrás');
-    assert.equal(
-      await evaluate(browser, sessionId, 'document.getElementById("skipBtn").ariaLabel'),
-      'Saltar cuenta atrás',
-    );
-
-    await waitFor(
-      async () => (await textOf(browser, sessionId, '#phaseBadge')) === 'Serie 2 de 2',
-      { message: 'la cuenta atrás no terminó', timeout: 6000 },
-    );
-    assert.match(await textOf(browser, sessionId, '#timer'), /^(01:00|00:59)$/);
-    console.log('✓ La cuenta atrás 3-2-1 precede a la siguiente serie');
-
     await click(browser, sessionId, '#resetBtn');
     assert.equal(await textOf(browser, sessionId, '#timer'), '01:00');
-    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), '');
     assert.equal(
       await evaluate(browser, sessionId, 'document.getElementById("toast").hidden'),
       false,
@@ -719,10 +678,10 @@ async function run() {
     assert.equal(await textOf(browser, sessionId, '#toastMsg'), 'Entrenamiento reiniciado');
 
     await click(browser, sessionId, '#undoBtn');
-    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), 'Series: 1 de 2');
+    assert.equal(await textOf(browser, sessionId, '#phaseBadge'), 'Descanso final');
     assert.equal(
-      await evaluate(browser, sessionId, 'document.getElementById("toast").hidden'),
-      true,
+      await textOf(browser, sessionId, '#seriesInfo'),
+      'Series: 1 de 1 · descanso final',
     );
     assert.equal(
       await evaluate(
@@ -732,50 +691,28 @@ async function run() {
       ),
       true,
     );
+    assert.equal(
+      await evaluate(browser, sessionId, 'document.getElementById("toast").hidden'),
+      true,
+    );
     console.log('✓ Reiniciar se puede deshacer durante 5 segundos');
 
-    const now = Date.now();
-    await reloadWithStorage({
-      settings: {
-        ...workoutSettings,
-        restEnabled: false,
-        countdownEnabled: false,
-        completed: [],
-      },
-      session: {
-        phase: 'work',
-        seriesIndex: 2,
-        completed: [1],
-        totalMs: 600,
-        remainingMs: 600,
-        running: true,
-        endsAt: now + 600,
-        log: {
-          startedAt: now - 10000,
-          currentSeries: 2,
-          seriesStartedAt: now - 5000,
-          series: [{ index: 1, startedAt: now - 10000, endedAt: now - 5000, seconds: 5 }],
-        },
-      },
-    });
-
-    await waitFor(
-      async () =>
-        (await evaluate(browser, sessionId, 'document.getElementById("modal").open')) === true,
-      { message: 'no se completó el entrenamiento', timeout: 6000 },
-    );
+    await click(browser, sessionId, '#skipBtn');
     assert.equal(await textOf(browser, sessionId, '#modalTitle'), '¡Entrenamiento completado!');
+    assert.equal(await textOf(browser, sessionId, '#phaseBadge'), 'Completado');
+    assert.equal(await textOf(browser, sessionId, '#seriesInfo'), '✓ Entrenamiento completado');
     await click(browser, sessionId, '#modalClose');
+    console.log('✓ El entrenamiento termina al acabar el descanso final');
 
     await click(browser, sessionId, '#historyBtn');
-    await waitFor(
-      async () => (await textOf(browser, sessionId, '#statToday')) === '2',
-      { message: 'el historial no cargó', timeout: 5000 },
-    );
+    await waitFor(async () => (await textOf(browser, sessionId, '#statToday')) === '1', {
+      message: 'el historial no cargó',
+      timeout: 5000,
+    });
     assert.equal(await textOf(browser, sessionId, '#statStreak'), '1');
     assert.equal(
       await textOf(browser, sessionId, '#historySummary'),
-      '1 entrenamiento · 2 series · 1 min',
+      '1 entrenamiento · 1 serie · 1 min',
     );
     assert.equal(
       await evaluate(browser, sessionId, 'document.querySelectorAll("#historyList li").length'),
@@ -790,16 +727,17 @@ async function run() {
     await click(browser, sessionId, '#historyClose');
     await reload();
     await click(browser, sessionId, '#historyBtn');
-    await waitFor(
-      async () => (await textOf(browser, sessionId, '#statToday')) === '2',
-      { message: 'el historial no persistió', timeout: 5000 },
-    );
+    await waitFor(async () => (await textOf(browser, sessionId, '#statToday')) === '1', {
+      message: 'el historial no persistió',
+      timeout: 5000,
+    });
     assert.equal(
       await evaluate(browser, sessionId, 'document.querySelectorAll("#historyList li").length'),
       1,
     );
     console.log('✓ El historial persiste tras recargar');
 
+    const now = Date.now();
     const importPayload = {
       version: 1,
       sessions: [
@@ -807,8 +745,8 @@ async function run() {
           id: 'imp-1',
           startedAt: now - 3600000,
           endedAt: now - 3300000,
-          workSeconds: 180,
-          restSeconds: 60,
+          workSeconds: 0,
+          restSeconds: 180,
           totalSeries: 3,
           completedSeries: 3,
           series: [],
@@ -817,8 +755,8 @@ async function run() {
           id: 'imp-2',
           startedAt: now - 2 * 86400000,
           endedAt: now - 2 * 86400000 + 1500000,
-          workSeconds: 180,
-          restSeconds: 60,
+          workSeconds: 0,
+          restSeconds: 180,
           totalSeries: 2,
           completedSeries: 2,
           series: [],
@@ -903,7 +841,7 @@ async function run() {
     );
     console.log('✓ Sin errores en consola');
 
-    console.log('\nE2E de humo: 20 comprobaciones OK');
+    console.log('\nE2E de humo: 19 comprobaciones OK');
   } finally {
     if (browser) {
       try {

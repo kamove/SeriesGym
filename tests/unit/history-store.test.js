@@ -71,7 +71,7 @@ test('sanea los datos al guardar', async () => {
   const [stored] = await listSessions();
   assert.equal(stored.totalSeries, 20);
   assert.equal(stored.completedSeries, 20);
-  assert.equal(stored.workSeconds, 1);
+  assert.equal(stored.workSeconds, 0);
   assert.equal(stored.restSeconds, 600);
   assert.equal(stored.series.length, 1);
 });

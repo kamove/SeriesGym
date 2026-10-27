@@ -8,21 +8,21 @@ const THEME_COLORS = { dark: '#1a1a2e', light: '#eef0f5' };
 const SOUND_LABELS = { on: 'Sonido activado', off: 'Sonido desactivado' };
 
 export function updateDisplay(els, state) {
-  const isCountdown = state.phase === 'countdown';
-  els.timer.textContent = isCountdown ? String(state.timeLeft) : formatTime(state.timeLeft);
+  els.timer.textContent = formatTime(state.timeLeft);
 
   let label;
   if (state.phase === 'done') {
-    label = 'Entrenamiento completado. Toca para empezar de nuevo.';
-  } else if (isCountdown) {
-    label = `Preparado: ${state.timeLeft}. Toca para ${state.isRunning ? 'detener' : 'empezar'}`;
+    label = 'Entrenamiento completado.';
   } else {
     const context =
-      state.phase === 'work'
-        ? `Serie ${state.seriesIndex} de ${state.seriesCount}. `
-        : state.phase === 'rest'
-          ? 'Descanso. '
+      state.phase === 'rest'
+        ? state.finalRest
+          ? 'Descanso final. '
+          : 'Descanso. '
+        : state.phase === 'ready'
+          ? `Serie ${state.seriesIndex} de ${state.seriesCount}. `
           : '';
+
     label = state.isRunning
       ? `${context}Faltan ${formatTime(state.timeLeft)}. Toca para detener`
       : `${context}Temporizador ${formatTime(state.timeLeft)}. Toca para iniciar`;
@@ -32,25 +32,28 @@ export function updateDisplay(els, state) {
 
 export function updateProgress(els, ratio) {
   const clamped = Math.min(1, Math.max(0, ratio));
-  els.progressFill.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - clamped));
-  els.progressFill.classList.toggle('is-full', clamped >= 1);
+  const dashLength = CIRCUMFERENCE + 2;
+  els.progressFill.style.strokeDashoffset = String(dashLength * (1 - clamped));
 }
 
 export function updatePhase(els, state) {
   document.documentElement.dataset.phase = state.phase;
 
   let text = '';
-  if (state.phase === 'work') text = `Serie ${state.seriesIndex} de ${state.seriesCount}`;
-  else if (state.phase === 'rest') text = 'Descanso';
-  else if (state.phase === 'countdown') text = 'Preparado';
-  else if (state.phase === 'done') text = 'Completado';
+  if (state.phase === 'rest') {
+    text = state.finalRest ? 'Descanso final' : 'Descanso';
+  } else if (state.phase === 'ready') {
+    text = `Serie ${state.seriesIndex} de ${state.seriesCount}`;
+  } else if (state.phase === 'done') {
+    text = 'Completado';
+  }
 
   els.phaseBadge.textContent = text;
   els.phaseBadge.hidden = text === '';
 
-  const canSkip = state.phase === 'rest' || state.phase === 'countdown';
+  const canSkip = state.phase === 'rest';
   els.skipBtn.hidden = !canSkip;
-  const skipLabel = state.phase === 'countdown' ? 'Saltar cuenta atrás' : 'Saltar descanso';
+  const skipLabel = state.finalRest ? 'Saltar descanso final' : 'Saltar descanso';
   els.skipBtn.textContent = skipLabel;
   els.skipBtn.setAttribute('aria-label', skipLabel);
   els.skipBtn.title = skipLabel;
@@ -74,35 +77,59 @@ export function setRunningVisual(els, isRunning) {
   els.progressFill.classList.toggle('running', isRunning);
 }
 
+export function syncSeriesButtons(els, state) {
+  const buttons = els.series.querySelectorAll('.serie-btn');
+  let next = 0;
+  for (let index = 1; index <= state.seriesCount; index++) {
+    if (!state.completed.has(index)) {
+      next = index;
+      break;
+    }
+  }
+
+  for (const button of buttons) {
+    const index = Number(button.dataset.serie);
+    const completed = state.completed.has(index);
+    const isNext = index === next;
+    button.classList.toggle('completed', completed);
+    button.classList.toggle('next', isNext);
+    button.setAttribute('aria-pressed', String(completed));
+    button.setAttribute('aria-label', `Serie ${index}${isNext ? ', siguiente' : ''}`);
+  }
+
+  updateSeriesInfo(els, state);
+}
+
 export function renderSeries(els, state) {
   els.series.innerHTML = '';
   for (let index = 1; index <= state.seriesCount; index++) {
     const button = document.createElement('button');
-    const completed = state.completed.has(index);
     button.className = 'serie-btn';
     button.textContent = index;
     button.dataset.serie = index;
-    button.setAttribute('aria-label', `Serie ${index}`);
-    button.setAttribute('aria-pressed', String(completed));
-    if (completed) {
-      button.classList.add('completed');
-    }
     els.series.appendChild(button);
   }
-  updateSeriesInfo(els, state);
+  syncSeriesButtons(els, state);
 }
 
 export function updateSeriesInfo(els, state) {
   const done = state.completed.size;
   const total = state.seriesCount;
+
   if (done === 0) {
     els.seriesInfo.textContent = '';
     return;
   }
+
   if (done >= total) {
-    els.seriesInfo.innerHTML = '<span class="completion-badge">✓ Entrenamiento completado</span>';
+    if (state.phase === 'done') {
+      els.seriesInfo.innerHTML = '<span class="completion-badge">✓ Entrenamiento completado</span>';
+    } else {
+      els.seriesInfo.textContent = `Series: ${done} de ${total} · descanso final`;
+    }
     return;
   }
+
   els.seriesInfo.textContent = `Series: ${done} de ${total}`;
 }
 
@@ -115,11 +142,6 @@ export function updateVolumeLabel(els, percent) {
 export function syncSettingsUI(els, state) {
   els.durationInput.value = state.duration;
   els.seriesInput.value = state.seriesCount;
-  els.restToggle.checked = state.restEnabled;
-  els.restInput.value = state.restSeconds;
-  els.restInput.disabled = !state.restEnabled;
-  els.autoAdvanceToggle.checked = state.autoAdvance;
-  els.countdownToggle.checked = state.countdownEnabled;
   els.notifyToggle.checked = state.notify;
   els.soundToggle.checked = state.sound;
   els.soundBtn.textContent = state.sound ? '🔊' : '🔇';
@@ -156,13 +178,6 @@ export function syncModalOpenClass() {
   document.body.classList.toggle('modal-open', Boolean(document.querySelector('dialog[open]')));
 }
 
-export function announce(els, message) {
-  els.liveRegion.textContent = '';
-  window.setTimeout(() => {
-    els.liveRegion.textContent = message;
-  }, 30);
-}
-
 export function showToast(els, message, { undo = false } = {}) {
   els.toastMsg.textContent = message;
   els.undoBtn.hidden = !undo;
@@ -171,4 +186,11 @@ export function showToast(els, message, { undo = false } = {}) {
 
 export function hideToast(els) {
   els.toast.hidden = true;
+}
+
+export function announce(els, message) {
+  els.liveRegion.textContent = '';
+  window.setTimeout(() => {
+    els.liveRegion.textContent = message;
+  }, 30);
 }

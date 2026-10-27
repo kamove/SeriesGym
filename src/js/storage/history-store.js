@@ -139,7 +139,7 @@ export function normalizeSession(raw) {
         : `${startedAt}-${endedAt}-${Math.random().toString(36).slice(2, 7)}`,
     startedAt,
     endedAt,
-    workSeconds: toInteger(raw.workSeconds, 1, 6000, 180),
+    workSeconds: toInteger(raw.workSeconds, 0, 6000, 0),
     restSeconds: toInteger(raw.restSeconds, 0, 600, 60),
     totalSeries,
     completedSeries,

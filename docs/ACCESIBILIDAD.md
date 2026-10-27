@@ -15,11 +15,12 @@ El aviso de fin de serie/entrenamiento usa `<dialog>` con `showModal()`:
 ### Anuncios
 - El temporizador **ya no es una región viva**: no anuncia cada segundo.
 - Una región `role="status"` con `aria-live="polite"` anuncia solo hitos:
-  - «Serie 2 completada. Descanso de 60 segundos.»
-  - «Descanso terminado. Empieza la serie 3.»
+  - «Serie 2 completada. Descanso de 3 minutos.»
+  - «Descanso terminado. Haz la serie 3.»
   - «Entrenamiento completado. 3 series.»
   - «Serie 1 pendiente.» al desmarcar.
 - El nombre accesible del temporizador incluye fase, serie y tiempo, y se puede consultar al enfocarlo.
+- La insignia de fase distingue «Descanso», «Descanso final», «Serie N» y «Completado».
 
 ### Teclado
 | Tecla | Acción |
@@ -87,7 +88,7 @@ Probar al menos en un escritorio y un móvil real.
 ### TalkBack (Android)
 - [ ] Deslizar recorre los controles en orden lógico.
 - [ ] El diálogo atrapa el foco y se cierra con el gesto de atrás.
-- [ ] La insignia de fase («DESCANSO», «PREPARADO») se entiende sin depender del color.
+- [ ] La insignia de fase («DESCANSO», «DESCANSO FINAL», «SERIE N», «COMPLETADO») se entiende sin depender del color.
 
 ### Solo teclado
 - [ ] Completar una serie y un descanso sin ratón.

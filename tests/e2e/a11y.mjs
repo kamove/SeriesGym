@@ -265,9 +265,8 @@ async function run() {
     );
     nodes = await ax();
     const spinbuttons = axNames(nodes, 'spinbutton');
-    assert.ok(spinbuttons.includes('Duración (min)'), 'falta el nombre de Duración');
+    assert.ok(spinbuttons.includes('Descanso (min)'), 'falta el nombre de Descanso');
     assert.ok(spinbuttons.includes('Series'), 'falta el nombre de Series');
-    assert.ok(spinbuttons.includes('Descanso (s)'), 'falta el nombre de Descanso');
     assert.ok(axNames(nodes, 'slider').includes('Volumen'), 'falta el nombre de Volumen');
     assert.ok(axNames(nodes, 'checkbox').includes('Sonido'), 'falta el nombre del toggle de sonido');
     await press('Escape', 'Escape');
@@ -337,19 +336,18 @@ async function run() {
           volume: 0,
           duration: 1,
           seriesCount: 3,
-          restEnabled: false,
-          restSeconds: 60,
-          autoAdvance: true,
-          countdownEnabled: false,
+          notify: false,
           completed: [],
         }),
       )});
       localStorage.setItem('seriesgym-session', ${JSON.stringify(
         JSON.stringify({
-          version: 1,
-          phase: 'work',
+          version: 2,
+          phase: 'rest',
           seriesIndex: 1,
-          completed: [],
+          restSeries: 1,
+          finalRest: false,
+          completed: [1],
           totalMs: 600,
           remainingMs: 600,
           running: true,
@@ -367,7 +365,7 @@ async function run() {
     const dialogs = nodes.filter((node) => node.role?.value === 'dialog');
     assert.ok(dialogs.length >= 1, 'el diálogo no expone el rol dialog');
     assert.ok(
-      dialogs.some((node) => node.name?.value === '¡Serie 1 completada!'),
+      dialogs.some((node) => node.name?.value === 'Descanso terminado'),
       'el diálogo no toma su nombre del título',
     );
     assert.equal(await evaluate('document.activeElement.id'), 'modalClose');

@@ -13,7 +13,7 @@ function createClock(initial = 1_700_000_000_000) {
 }
 
 const workout = {
-  config: { workMs: 60000, restMs: 30000, seriesCount: 3 },
+  config: { restMs: 30000, seriesCount: 3 },
   completed: new Set([1, 2]),
 };
 
@@ -40,7 +40,7 @@ test('registra la sesión y los intervalos de cada serie', () => {
   assert.equal(record.endedAt, 1_700_000_000_000 + 75000);
   assert.equal(record.totalSeries, 3);
   assert.equal(record.completedSeries, 2);
-  assert.equal(record.workSeconds, 60);
+  assert.equal(record.workSeconds, 0);
   assert.equal(record.restSeconds, 30);
   assert.deepEqual(
     record.series.map((entry) => [entry.index, entry.seconds]),

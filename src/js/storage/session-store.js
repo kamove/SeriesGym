@@ -27,16 +27,22 @@ export function loadSession() {
 
     if (data.running && !isFiniteNumber(data.endsAt)) return null;
 
-    const phase = PHASES.includes(data.phase) ? data.phase : 'work';
+    const phase = PHASES.includes(data.phase) ? data.phase : 'idle';
     const seriesIndex =
       Number.isInteger(data.seriesIndex) && data.seriesIndex >= 1 && data.seriesIndex <= 100
         ? data.seriesIndex
         : 1;
+    const restSeries =
+      Number.isInteger(data.restSeries) && data.restSeries >= 1 && data.restSeries <= 100
+        ? data.restSeries
+        : 0;
     const completed = Array.isArray(data.completed) ? data.completed : null;
 
     return {
       phase,
       seriesIndex,
+      restSeries,
+      finalRest: Boolean(data.finalRest),
       completed,
       totalMs: data.totalMs,
       remainingMs: data.running

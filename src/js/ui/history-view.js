@@ -63,7 +63,8 @@ export function renderHistory(els, sessions, now = new Date()) {
   els.statStreak.textContent = String(stats.streak);
   els.statWeek.textContent = String(stats.week.series);
   const sessionsLabel = stats.totals.sessions === 1 ? 'entrenamiento' : 'entrenamientos';
-  els.historySummary.textContent = `${stats.totals.sessions} ${sessionsLabel} · ${stats.totals.series} series · ${stats.totals.minutes} min`;
+  const seriesLabel = stats.totals.series === 1 ? 'serie' : 'series';
+  els.historySummary.textContent = `${stats.totals.sessions} ${sessionsLabel} · ${stats.totals.series} ${seriesLabel} · ${stats.totals.minutes} min`;
 
   renderChart(els, stats.days);
   renderList(els, stats.recent);

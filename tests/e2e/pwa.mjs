@@ -258,18 +258,16 @@ async function run() {
       volume: 0,
       duration: 1,
       seriesCount: 1,
-      restEnabled: false,
-      restSeconds: 60,
-      autoAdvance: true,
-      countdownEnabled: false,
       notify: true,
       completed: [],
     };
     const session = {
-      version: 1,
-      phase: 'work',
+      version: 2,
+      phase: 'rest',
       seriesIndex: 1,
-      completed: [],
+      restSeries: 1,
+      finalRest: true,
+      completed: [1],
       totalMs: 800,
       remainingMs: 800,
       running: true,
@@ -307,7 +305,7 @@ async function run() {
     );
     const notified = await evaluate('window.__notified[0]');
     assert.equal(notified.title, '¡Entrenamiento completado!');
-    assert.match(notified.body, /1 series/);
+    assert.match(notified.body, /1 serie/);
     await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
     console.log('✓ Notificación al terminar con la página oculta');
 

@@ -84,27 +84,28 @@ SeriesGym/
 ```js
 // settings (localStorage, versionado)
 { version: 1, theme: 'auto'|'dark'|'light', sound: true, volume: 0.7,
-  workSeconds: 180, restSeconds: 60, restEnabled: false, autoAdvance: true,
-  countdownEnabled: false, seriesCount: 3 }
+  duration: 3 /* minutos de descanso */, seriesCount: 3, notify: false }
 
 // sesión en curso (localStorage, recuperable al recargar)
-{ startedAt, phase: 'work'|'rest'|'paused'|'done', seriesIndex,
+{ phase: 'rest'|'ready'|'done', restSeries, finalRest, seriesIndex,
   endsAt, remainingMs, running, completed: [1,2,3] }
 
 // sesión histórica (IndexedDB, store 'sessions')
-{ id, startedAt, endedAt, workSeconds, totalSeries, completedSeries,
-  series: [{ index, phase: 'work', startedAt, endedAt, completed }] }
+{ id, startedAt, endedAt, restSeconds, totalSeries, completedSeries,
+  series: [{ index, startedAt, endedAt, seconds }] }
 ```
 
 ### Máquina de estados
 
+El temporizador cuenta **descansos**, no series.
+
 ```
-idle ──start──► running(work) ──0──► restEnabled ? running(rest) : paused(end)
-                    ▲                        │
-                    └────────0───────────────┘   (autoAdvance)
-running ──pause──► paused ──resume──► running
-cualquiera ──reset(confirmado)──► idle
-running(work) ──serie completada──► rest | next work | done
+idle ──marcar serie──► rest (descanso de esa serie)
+rest ──0 / saltar──► ready  (si no era la última)  → marcar siguiente serie
+rest ──0 / saltar──► done   (si era el descanso final)
+idle|ready ──start──► rest manual ──0──► ready
+rest ──pause──► rest (pausado) ──resume──► rest
+cualquier fase ──reset──► idle
 ```
 
 ---
@@ -149,7 +150,7 @@ running(work) ──serie completada──► rest | next work | done
 - [x] Nunca resetear en silencio: con sesión activa, aplicar al siguiente ciclo o pedir confirmación.
 - [x] Tema de 3 estados `auto | dark | light`, respetando `prefers-color-scheme` y sus cambios.
 - [x] Panel de ajustes con animación por altura real, cierre con Escape y clic fuera; sin recortes.
-- [x] Sonido: desbloqueo de `AudioContext` en el primer gesto, volumen, chimes distintos (serie, descanso, entrenamiento, 3-2-1).
+- [x] Sonido: desbloqueo de `AudioContext` en el primer gesto, volumen, chimes distintos (descanso, descanso final, entrenamiento).
 - [x] Botón de sonido y toggle unificados en una sola fuente de verdad.
 - [x] Tests de validación, migración y prioridad de tema.
 
@@ -157,17 +158,18 @@ running(work) ──serie completada──► rest | next work | done
 
 ---
 
-## Fase 3 — Modo entrenamiento: serie + descanso (PR 4)
+## Fase 3 — Descanso por serie (PR 4)
 
-- [x] `core/workout.js` con la máquina de estados, sin DOM.
-- [x] Ajustes: duración de serie, duración de descanso, `restEnabled` (por defecto **off** = comportamiento actual), `autoAdvance`, cuenta atrás 3-2-1 opcional.
-- [x] Flujo automático: fin de serie → descanso → siguiente serie; botón "Saltar descanso".
-- [x] Marcar serie a mano sigue funcionando y respeta el modo.
-- [x] Distinción visual y sonora entre serie y descanso (no depender solo del color).
+- [x] `core/workout.js` con la máquina de estados `idle | rest | ready | done`, sin DOM.
+- [x] Ajustes: la duración es el **descanso**; número de series configurable.
+- [x] Cada serie marcada inicia su descanso; el de la última serie es el descanso final.
+- [x] El entrenamiento solo se completa al acabar (o saltar) el descanso final.
+- [x] Marcar/desmarcar series a mano, con la siguiente resaltada.
+- [x] Distinción visual y sonora entre descanso normal y final.
 - [x] Reinicio con **deshacer** de 5 s (toast con acción).
-- [x] Tests unitarios de la máquina completa, incluidos saltos y auto-avance.
+- [x] Tests unitarios de la máquina completa, incluidos saltos y descanso final.
 
-**Criterio de aceptación:** un entrenamiento de N series se completa sin tocar nada más que "empezar"; con `restEnabled` off se comporta como hoy.
+**Criterio de aceptación:** marcar la última serie no completa el entrenamiento; este termina cuando acaba su descanso.
 
 ---
 
@@ -239,7 +241,7 @@ running(work) ──serie completada──► rest | next work | done
 | Modal sin focus trap | 4 |
 | `aria-live` ruidoso | 4 |
 | Código muerto (`resetTimer`) | 0 |
-| Serie vs descanso / auto-avance / 3-2-1 | 3 |
+| Descanso por serie y cierre tras el descanso final | 3 |
 | Chimes distintos + volumen | 2 |
 | Undo / confirmación de reinicio | 3 |
 | Historial y estadísticas | 5 |

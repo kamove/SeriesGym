@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   clampDuration,
-  clampRestSeconds,
   clampSeriesCount,
   clampVolume,
   DEFAULT_SETTINGS,
@@ -19,14 +18,10 @@ test('los valores por defecto son válidos y seguros', () => {
   assert.equal(DEFAULT_SETTINGS.sound, true);
   assert.equal(DEFAULT_SETTINGS.volume, 0.7);
   assert.equal(DEFAULT_SETTINGS.theme, 'auto');
-  assert.equal(DEFAULT_SETTINGS.restEnabled, false);
-  assert.equal(DEFAULT_SETTINGS.restSeconds, 60);
-  assert.equal(DEFAULT_SETTINGS.autoAdvance, true);
-  assert.equal(DEFAULT_SETTINGS.countdownEnabled, false);
   assert.equal(DEFAULT_SETTINGS.notify, false);
 });
 
-test('la duración se limita a 1–99 minutos', () => {
+test('el descanso se limita a 1–99 minutos', () => {
   assert.equal(clampDuration(5), 5);
   assert.equal(clampDuration(0), LIMITS.duration.min);
   assert.equal(clampDuration(100), LIMITS.duration.max);
@@ -34,7 +29,7 @@ test('la duración se limita a 1–99 minutos', () => {
   assert.equal(clampDuration('7'), 7);
 });
 
-test('los valores no numéricos de duración usan el fallback', () => {
+test('los valores no numéricos de descanso usan el fallback', () => {
   assert.equal(clampDuration(''), 3);
   assert.equal(clampDuration('abc'), 3);
   assert.equal(clampDuration(null), 3);
@@ -59,14 +54,6 @@ test('el volumen se limita a 0–1', () => {
   assert.equal(clampVolume(Number.NaN), 0.7);
 });
 
-test('el descanso se limita a 5–600 segundos', () => {
-  assert.equal(clampRestSeconds(60), 60);
-  assert.equal(clampRestSeconds(0), LIMITS.restSeconds.min);
-  assert.equal(clampRestSeconds(999), LIMITS.restSeconds.max);
-  assert.equal(clampRestSeconds('90'), 90);
-  assert.equal(clampRestSeconds('', 45), 45);
-});
-
 test('normaliza ajustes vacíos a los valores por defecto', () => {
   assert.deepEqual(normalizeSettings({}), {
     version: SETTINGS_VERSION,
@@ -75,21 +62,21 @@ test('normaliza ajustes vacíos a los valores por defecto', () => {
     volume: 0.7,
     duration: 3,
     seriesCount: 3,
-    restEnabled: false,
-    restSeconds: 60,
-    autoAdvance: true,
-    countdownEnabled: false,
     notify: false,
   });
 });
 
-test('migra datos antiguos conservando lo válido', () => {
+test('migra datos antiguos conservando lo válido y descartando el modelo anterior', () => {
   const migrated = normalizeSettings({
     duration: 5,
     seriesCount: 2,
     sound: false,
     theme: 'dark',
     completed: [1],
+    restEnabled: true,
+    restSeconds: 30,
+    autoAdvance: false,
+    countdownEnabled: true,
   });
 
   assert.equal(migrated.version, SETTINGS_VERSION);
@@ -98,24 +85,16 @@ test('migra datos antiguos conservando lo válido', () => {
   assert.equal(migrated.sound, false);
   assert.equal(migrated.theme, 'dark');
   assert.equal(migrated.volume, 0.7);
-  assert.equal(migrated.restEnabled, false);
-  assert.equal(migrated.restSeconds, 60);
+  assert.equal(migrated.notify, false);
+  assert.equal('restEnabled' in migrated, false);
+  assert.equal('restSeconds' in migrated, false);
+  assert.equal('autoAdvance' in migrated, false);
+  assert.equal('countdownEnabled' in migrated, false);
 });
 
-test('normaliza los ajustes de entrenamiento', () => {
-  const normalized = normalizeSettings({
-    restEnabled: true,
-    restSeconds: 45,
-    autoAdvance: false,
-    countdownEnabled: true,
-    notify: true,
-  });
-
-  assert.equal(normalized.restEnabled, true);
-  assert.equal(normalized.restSeconds, 45);
-  assert.equal(normalized.autoAdvance, false);
-  assert.equal(normalized.countdownEnabled, true);
-  assert.equal(normalized.notify, true);
+test('normaliza los avisos', () => {
+  assert.equal(normalizeSettings({ notify: true }).notify, true);
+  assert.equal(normalizeSettings({ notify: 'sí' }).notify, false);
 });
 
 test('los ajustes corruptos se sanean', () => {

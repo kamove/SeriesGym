@@ -1,31 +1,25 @@
-export const PHASES = ['idle', 'countdown', 'work', 'rest', 'done'];
-
-export const COUNTDOWN_MS = 3000;
+export const PHASES = ['idle', 'rest', 'ready', 'done'];
 
 /**
- * Máquina de estados del entrenamiento. Orquesta el motor de tiempo (que se le
- * inyecta) y no toca el DOM: devuelve eventos para que la capa de UI decida
- * sonidos, avisos y pintado.
+ * El temporizador cuenta el DESCANSO, no la serie.
  *
- * Flujo con descanso: serie → descanso → serie… → completado.
- * Flujo sin descanso: serie → siguiente serie preparada en pausa.
+ * Cada vez que se marca una serie empieza un descanso. Al terminar el descanso
+ * de una serie intermedia se queda "listo" para la siguiente. El entrenamiento
+ * solo se completa cuando termina el descanso de la última serie.
  */
 export function createWorkout({ timer, config }) {
   const settings = {
-    workMs: 180000,
-    restMs: 60000,
+    restMs: 180000,
     seriesCount: 3,
-    restEnabled: false,
-    autoAdvance: true,
-    countdownEnabled: false,
     ...config,
   };
 
   let phase = 'idle';
-  let seriesIndex = 0;
   const completed = new Set();
+  let restSeries = 0;
+  let finalRest = false;
 
-  timer.setDuration(settings.workMs);
+  timer.setDuration(settings.restMs);
 
   function nextPending() {
     for (let index = 1; index <= settings.seriesCount; index++) {
@@ -38,114 +32,51 @@ export function createWorkout({ timer, config }) {
     return completed.size >= settings.seriesCount;
   }
 
-  function complete() {
-    phase = 'done';
-    timer.setDuration(settings.workMs);
-    timer.pause();
-    return { type: 'workout-complete', completed: [...completed] };
-  }
-
-  function startWorkImmediately() {
-    phase = 'work';
-    timer.setDuration(settings.workMs);
-    timer.start();
-    return { type: 'work-start', seriesIndex };
-  }
-
-  function beginWork({ countdown = settings.countdownEnabled } = {}) {
-    if (!seriesIndex || completed.has(seriesIndex)) {
-      seriesIndex = nextPending();
-    }
-    if (!seriesIndex) return complete();
-
-    if (countdown && settings.workMs > 0) {
-      phase = 'countdown';
-      timer.setDuration(COUNTDOWN_MS);
-      timer.start();
-      return { type: 'countdown-start', seriesIndex };
-    }
-
-    return startWorkImmediately();
-  }
-
-  function beginRest() {
+  function startRest(seriesIndex, final) {
     phase = 'rest';
+    restSeries = seriesIndex;
+    finalRest = final;
     timer.setDuration(settings.restMs);
     timer.start();
-    return { type: 'rest-start', seriesIndex };
-  }
-
-  function prepareNextWork() {
-    seriesIndex = nextPending();
-    phase = 'work';
-    timer.setDuration(settings.workMs);
-    timer.pause();
-    return { type: 'prepared', seriesIndex };
-  }
-
-  function finishWork() {
-    if (!seriesIndex) seriesIndex = nextPending();
-    if (!seriesIndex) return [complete()];
-
-    completed.add(seriesIndex);
-    const events = [{ type: 'series-complete', seriesIndex, allDone: isAllDone() }];
-
-    if (isAllDone()) {
-      events.push(complete());
-      return events;
-    }
-
-    if (settings.restEnabled && settings.restMs > 0) {
-      events.push(beginRest());
-    } else {
-      events.push(prepareNextWork());
-    }
-    return events;
+    return { type: 'rest-start', seriesIndex, final };
   }
 
   function finishRest({ skipped = false } = {}) {
-    const next = nextPending();
-    const events = [{ type: 'rest-end', nextSeries: next, skipped, autoStarted: false }];
+    if (phase !== 'rest') return [];
 
-    if (!next) {
-      events.push(complete());
-      return events;
-    }
+    timer.pause();
+    const wasFinal = finalRest;
+    const seriesIndex = restSeries;
+    const nextSeries = nextPending();
+    const events = [{ type: 'rest-end', seriesIndex, final: wasFinal, skipped, nextSeries }];
 
-    seriesIndex = next;
-    if (skipped || settings.autoAdvance) {
-      events[0].autoStarted = true;
-      events.push(beginWork());
+    restSeries = 0;
+    finalRest = false;
+    timer.setDuration(settings.restMs);
+    timer.pause();
+
+    if (wasFinal) {
+      phase = 'done';
+      events.push({ type: 'workout-complete', completed: [...completed] });
     } else {
-      events.push(prepareNextWork());
+      phase = 'ready';
     }
+
     return events;
   }
 
   function start() {
-    if (phase === 'countdown' || phase === 'rest') {
-      if (!timer.running) timer.start();
-      return [{ type: 'resumed', phase }];
-    }
+    if (phase === 'done') return [];
 
-    if (phase === 'work') {
+    if (phase === 'rest') {
       if (timer.running) return [];
-      if (timer.remainingMs <= 0) {
-        timer.reset();
-        return [{ type: 'work-start', seriesIndex }];
-      }
-      if (settings.countdownEnabled && timer.remainingMs === timer.totalMs) {
-        return [beginWork({ countdown: true })];
-      }
       timer.start();
       return [{ type: 'resumed', phase }];
     }
 
-    if (phase === 'done' || isAllDone()) {
-      completed.clear();
-    }
-    seriesIndex = nextPending();
-    return [beginWork()];
+    const next = nextPending();
+    if (!next) return [];
+    return [startRest(next, false)];
   }
 
   function pause() {
@@ -159,30 +90,14 @@ export function createWorkout({ timer, config }) {
   }
 
   function skip() {
-    if (phase === 'countdown') {
-      timer.pause();
-      return [{ type: 'countdown-skipped', seriesIndex }, startWorkImmediately()];
-    }
-    if (phase === 'rest') {
-      timer.pause();
-      return finishRest({ skipped: true });
-    }
-    return [];
+    if (phase !== 'rest') return [];
+    return finishRest({ skipped: true });
   }
 
   function tick() {
     const result = timer.tick();
     if (!result.justEnded) return { justEnded: false, events: [] };
-
-    if (phase === 'countdown') {
-      return { justEnded: true, events: [startWorkImmediately()] };
-    }
-    if (phase === 'work') {
-      return { justEnded: true, events: finishWork() };
-    }
-    if (phase === 'rest') {
-      return { justEnded: true, events: finishRest() };
-    }
+    if (phase === 'rest') return { justEnded: true, events: finishRest() };
     return { justEnded: true, events: [] };
   }
 
@@ -193,35 +108,28 @@ export function createWorkout({ timer, config }) {
 
     if (completed.has(number)) {
       completed.delete(number);
-      seriesIndex = number;
-      phase = 'work';
-      timer.setDuration(settings.workMs);
       timer.pause();
+      restSeries = 0;
+      finalRest = false;
+      timer.setDuration(settings.restMs);
+      phase = completed.size > 0 ? 'ready' : 'idle';
       return [{ type: 'series-unmarked', seriesIndex: number }];
     }
 
     completed.add(number);
-    const events = [{ type: 'series-marked', seriesIndex: number }];
-
-    if (isAllDone()) {
-      events.push(complete());
-      return events;
-    }
-
-    if (settings.restEnabled && settings.restMs > 0) {
-      events.push(beginRest());
-    } else {
-      seriesIndex = nextPending();
-      events.push(beginWork({ countdown: false }));
-    }
-    return events;
+    const done = isAllDone();
+    return [
+      { type: 'series-marked', seriesIndex: number, allDone: done },
+      startRest(number, done),
+    ];
   }
 
   function reset() {
     completed.clear();
     phase = 'idle';
-    seriesIndex = 0;
-    timer.setDuration(settings.workMs);
+    restSeries = 0;
+    finalRest = false;
+    timer.setDuration(settings.restMs);
     return [{ type: 'reset' }];
   }
 
@@ -231,24 +139,31 @@ export function createWorkout({ timer, config }) {
     for (const number of [...completed]) {
       if (number > settings.seriesCount) completed.delete(number);
     }
-    if (seriesIndex > settings.seriesCount) {
-      seriesIndex = nextPending();
+
+    if (phase === 'rest') {
+      // Si el número de series cambia, el descanso en curso pasa a ser final
+      // (o deja de serlo) para no completar antes de tiempo.
+      finalRest = isAllDone();
+      return;
     }
 
-    const canUpdateDuration =
-      phase === 'idle' ||
-      phase === 'done' ||
-      (phase === 'work' && !timer.running && timer.remainingMs === timer.totalMs);
+    if (phase === 'idle' || phase === 'ready' || phase === 'done') {
+      timer.setDuration(settings.restMs);
 
-    if (canUpdateDuration) {
-      timer.setDuration(settings.workMs);
+      if (isAllDone() && completed.size > 0) {
+        phase = 'done';
+      } else if (phase === 'done') {
+        phase = completed.size > 0 ? 'ready' : 'idle';
+      }
     }
   }
 
   function snapshot() {
     return {
       phase,
-      seriesIndex,
+      seriesIndex: restSeries || nextPending(),
+      restSeries,
+      finalRest,
       completed: [...completed].sort((a, b) => a - b),
       ...timer.snapshot(),
     };
@@ -264,25 +179,49 @@ export function createWorkout({ timer, config }) {
       }
     }
 
-    phase = PHASES.includes(saved.phase) ? saved.phase : 'work';
-    const validIndex =
-      Number.isInteger(saved.seriesIndex) &&
-      saved.seriesIndex >= 1 &&
-      saved.seriesIndex <= settings.seriesCount;
-    seriesIndex = validIndex ? saved.seriesIndex : nextPending() || 1;
+    phase = PHASES.includes(saved.phase) ? saved.phase : 'idle';
+
+    restSeries =
+      Number.isInteger(saved.restSeries) && saved.restSeries >= 1
+        ? saved.restSeries
+        : nextPending();
+    finalRest = Boolean(saved.finalRest) && phase === 'rest' && isAllDone();
 
     timer.load(saved);
+
+    if (phase !== 'rest') {
+      timer.setDuration(settings.restMs);
+      timer.pause();
+    }
+
+    if (phase === 'done' && !isAllDone()) {
+      phase = completed.size > 0 ? 'ready' : 'idle';
+      restSeries = nextPending();
+    }
+    if ((phase === 'idle' || phase === 'ready') && isAllDone()) {
+      phase = 'done';
+      restSeries = 0;
+      finalRest = false;
+    }
   }
 
   return {
     get phase() {
       return phase;
     },
-    get seriesIndex() {
-      return seriesIndex;
-    },
     get completed() {
       return completed;
+    },
+    get seriesIndex() {
+      if (phase === 'rest') return restSeries;
+      if (phase === 'done') return 0;
+      return nextPending();
+    },
+    get restSeries() {
+      return restSeries;
+    },
+    get finalRest() {
+      return finalRest;
     },
     get config() {
       return settings;
@@ -291,7 +230,7 @@ export function createWorkout({ timer, config }) {
       return timer;
     },
     get canSkip() {
-      return phase === 'rest' || phase === 'countdown';
+      return phase === 'rest';
     },
     start,
     pause,

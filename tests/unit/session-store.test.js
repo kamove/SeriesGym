@@ -17,9 +17,11 @@ function fakeWorkout(snapshot) {
   return { snapshot: () => snapshot };
 }
 
-const WORK = {
-  phase: 'work',
+const REST = {
+  phase: 'rest',
   seriesIndex: 2,
+  restSeries: 2,
+  finalRest: false,
   completed: [1],
   totalMs: 180000,
   remainingMs: 120000,
@@ -36,14 +38,15 @@ test('sin sesión guardada devuelve null', () => {
 });
 
 test('guarda y recupera una sesión pausada', () => {
-  saveSession(fakeWorkout(WORK));
-  assert.deepEqual(loadSession(), WORK);
+  saveSession(fakeWorkout(REST));
+  assert.deepEqual(loadSession(), REST);
 });
 
-test('guarda y recupera una sesión en marcha', () => {
+test('guarda y recupera un descanso final en marcha', () => {
   const running = {
-    ...WORK,
-    phase: 'rest',
+    ...REST,
+    finalRest: true,
+    completed: [1, 2],
     remainingMs: 60000,
     running: true,
     endsAt: Date.now() + 60000,
@@ -52,17 +55,19 @@ test('guarda y recupera una sesión en marcha', () => {
   assert.deepEqual(loadSession(), running);
 });
 
-test('añade la versión del formato', () => {
-  saveSession(fakeWorkout(WORK));
+test('añade la versión 2 del formato', () => {
+  saveSession(fakeWorkout(REST));
   const stored = JSON.parse(localStorage.getItem(SESSION_KEY));
-  assert.equal(stored.version, SESSION_VERSION);
+  assert.equal(stored.version, 2);
+  assert.equal(SESSION_VERSION, 2);
 });
 
-test('una sesión antigua sin fase se interpreta como serie', () => {
+test('una sesión de la versión anterior se descarta', () => {
   localStorage.setItem(
     SESSION_KEY,
     JSON.stringify({
-      version: SESSION_VERSION,
+      version: 1,
+      phase: 'work',
       totalMs: 180000,
       remainingMs: 90000,
       running: false,
@@ -70,18 +75,15 @@ test('una sesión antigua sin fase se interpreta como serie', () => {
     }),
   );
 
-  const session = loadSession();
-  assert.equal(session.phase, 'work');
-  assert.equal(session.seriesIndex, 1);
-  assert.equal(session.completed, null);
+  assert.equal(loadSession(), null);
 });
 
-test('una fase desconocida se interpreta como serie', () => {
+test('una fase desconocida se interpreta como reposo', () => {
   localStorage.setItem(
     SESSION_KEY,
-    JSON.stringify({ ...WORK, phase: 'inventada', version: SESSION_VERSION }),
+    JSON.stringify({ ...REST, phase: 'inventada', version: SESSION_VERSION }),
   );
-  assert.equal(loadSession().phase, 'work');
+  assert.equal(loadSession().phase, 'idle');
 });
 
 test('un JSON corrupto devuelve null', () => {
@@ -89,10 +91,10 @@ test('un JSON corrupto devuelve null', () => {
   assert.equal(loadSession(), null);
 });
 
-test('una versión desconocida devuelve null', () => {
+test('una versión futura devuelve null', () => {
   localStorage.setItem(
     SESSION_KEY,
-    JSON.stringify({ ...WORK, version: SESSION_VERSION + 1 }),
+    JSON.stringify({ ...REST, version: SESSION_VERSION + 1 }),
   );
   assert.equal(loadSession(), null);
 });
@@ -106,7 +108,10 @@ test('valores inválidos devuelven null', () => {
   ];
 
   for (const session of invalidSessions) {
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ ...session, version: SESSION_VERSION }));
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ ...session, version: SESSION_VERSION }),
+    );
     assert.equal(loadSession(), null, JSON.stringify(session));
   }
 });
@@ -134,5 +139,5 @@ test('si el almacenamiento falla, guardar no lanza', () => {
     },
   };
 
-  assert.doesNotThrow(() => saveSession(fakeWorkout(WORK)));
+  assert.doesNotThrow(() => saveSession(fakeWorkout(REST)));
 });

@@ -55,7 +55,7 @@ export function createSessionTracker(now = () => Date.now()) {
       id: `${startedAt}-${endedAt}-${Math.random().toString(36).slice(2, 7)}`,
       startedAt,
       endedAt,
-      workSeconds: Math.round(workout.config.workMs / 1000),
+      workSeconds: 0,
       restSeconds: Math.round(workout.config.restMs / 1000),
       totalSeries: workout.config.seriesCount,
       completedSeries: workout.completed.size,
