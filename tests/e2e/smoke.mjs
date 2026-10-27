@@ -666,6 +666,7 @@ async function run() {
       await evaluate(browser, sessionId, 'document.getElementById("skipBtn").hidden'),
       false,
     );
+    assert.equal(await textOf(browser, sessionId, '#skipBtn'), 'Saltar descanso');
     console.log('✓ La serie pasa a descanso automáticamente');
 
     await click(browser, sessionId, '#skipBtn');
@@ -695,6 +696,7 @@ async function run() {
       { message: 'no apareció la cuenta atrás', timeout: 6000 },
     );
     assert.match(await textOf(browser, sessionId, '#timer'), /^[123]$/);
+    assert.equal(await textOf(browser, sessionId, '#skipBtn'), 'Saltar cuenta atrás');
     assert.equal(
       await evaluate(browser, sessionId, 'document.getElementById("skipBtn").ariaLabel'),
       'Saltar cuenta atrás',

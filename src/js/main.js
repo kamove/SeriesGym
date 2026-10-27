@@ -121,6 +121,9 @@ function announcementFor(events) {
 
   const restEnd = events.find((event) => event.type === 'rest-end');
   if (restEnd) {
+    if (restEnd.skipped) {
+      return `Descanso saltado. Empieza la serie ${restEnd.nextSeries}.`;
+    }
     return restEnd.autoStarted
       ? `Descanso terminado. Empieza la serie ${restEnd.nextSeries}.`
       : `Descanso terminado. Toca para empezar la serie ${restEnd.nextSeries}.`;
@@ -173,7 +176,7 @@ function handleEvents(events, { silent = false } = {}) {
       case 'rest-end': {
         if (!silent && state.sound) playChime('rest', state.volume);
         if (event.autoStarted) {
-          showToast('Descanso terminado');
+          showToast(event.skipped ? 'Descanso saltado' : 'Descanso terminado');
         } else if (event.nextSeries) {
           ui.showModal(els, {
             title: 'Descanso terminado',
@@ -235,6 +238,7 @@ function frameLoop() {
 
 function startTimer() {
   clearUndo();
+  closeSettingsIfOpen();
   const events = workout.start();
   if (!timer.running) return;
 
@@ -259,6 +263,7 @@ function handleTimerClick() {
 
 function skipPhase() {
   clearUndo();
+  closeSettingsIfOpen();
   const events = workout.skip();
   afterTransition(events);
 }
@@ -290,6 +295,7 @@ function undoReset() {
 
 function handleSerieClick(button) {
   clearUndo();
+  closeSettingsIfOpen();
   const number = Number(button.dataset.serie);
   const events = workout.markSeries(number);
   const completed = workout.completed.has(number);
@@ -319,6 +325,10 @@ function closeSettings() {
   els.settingsBtn.setAttribute('aria-expanded', 'false');
   els.settingsPanel.classList.remove('open');
   els.settingsPanel.inert = true;
+}
+
+function closeSettingsIfOpen() {
+  if (els.settingsPanel.classList.contains('open')) closeSettings();
 }
 
 function toggleSettings() {

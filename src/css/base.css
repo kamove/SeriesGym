@@ -232,6 +232,30 @@ body {
   align-items: center;
 }
 
+.skip-btn {
+  display: block;
+  margin: 1rem auto 0;
+  padding: 0.55rem 1.3rem;
+  border: 2px solid var(--rest);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rest);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.skip-btn:hover {
+  background: var(--rest);
+  color: var(--on-rest);
+}
+
+.skip-btn:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .keyboard-hint {
   display: none;
   margin-top: 1rem;

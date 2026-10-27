@@ -50,6 +50,7 @@ export function updatePhase(els, state) {
   const canSkip = state.phase === 'rest' || state.phase === 'countdown';
   els.skipBtn.hidden = !canSkip;
   const skipLabel = state.phase === 'countdown' ? 'Saltar cuenta atrás' : 'Saltar descanso';
+  els.skipBtn.textContent = skipLabel;
   els.skipBtn.setAttribute('aria-label', skipLabel);
   els.skipBtn.title = skipLabel;
 }

@@ -16,6 +16,7 @@
   --border-strong: #6b7280;
   --glow: rgba(52, 152, 219, 0.4);
   --rest: #f39c12;
+  --on-rest: #241400;
   --glow-rest: rgba(243, 156, 18, 0.35);
 }
 
@@ -36,5 +37,6 @@
   --border-strong: #7c8799;
   --glow: rgba(41, 128, 185, 0.3);
   --rest: #8a5a00;
+  --on-rest: #fff;
   --glow-rest: rgba(214, 137, 16, 0.28);
 }

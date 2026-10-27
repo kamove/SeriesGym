@@ -16,7 +16,7 @@ Al tocar el temporizador empieza la cuenta atrás; al marcar una serie, el tiemp
 - Cambiar la duración con una serie en curso **no reinicia el tiempo**: se aplica al empezar la siguiente
 - Tema automático (sigue al sistema), oscuro o claro; sonido con volumen regulable y avisos distintos
 - **Modo entrenamiento**: descansos configurables entre series, auto-avance y cuenta atrás 3-2-1 opcional
-- Al acabar una serie se marca sola y, si hay descanso, empieza automáticamente; se puede saltar con ⏭
+- Al acabar una serie se marca sola y, si hay descanso, empieza automáticamente; aparece el botón **Saltar descanso** para pasar a la siguiente
 - **Deshacer** el reinicio durante 5 segundos para no perder el progreso por un toque
 - Botones de serie dinámicos (1–20) para marcar o corregir a mano
 - Reinicio automático al marcar una serie
@@ -75,7 +75,7 @@ tests/e2e/smoke.mjs     e2e con protocolo CDP
 
 1. Abre ⚙️ para ajustar duración de serie, número de series, descanso, auto-avance, cuenta atrás 3-2-1, sonido y volumen
 2. Toca el temporizador para empezar; al llegar a cero la serie se marca automáticamente
-3. Si el descanso está activo, empieza solo; usa ⏭ para saltarlo y pasar a la siguiente serie
+3. Si el descanso está activo, empieza solo y verás el botón **Saltar descanso** (solo aparece durante el descanso o la cuenta atrás)
 4. Al completar todas las series verás el aviso de entrenamiento completado
 5. Usa ↻ para reiniciar; tienes 5 segundos para **Deshacer**
 

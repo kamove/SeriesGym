@@ -55,7 +55,9 @@ const TEXT_PAIRS = [
   ['on-primary', 'primary-strong'],
   ['on-primary', 'primary-dark'],
   ['on-success', 'success'],
+  ['on-rest', 'rest'],
   ['rest', 'panel'],
+  ['rest', 'bg'],
 ];
 
 const UI_PAIRS = [
