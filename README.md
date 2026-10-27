@@ -39,7 +39,7 @@ npm run dev
 
 Abre <http://localhost:8080>. El servidor no tiene dependencias: es `tools/serve.mjs` con `node:http`.
 
-> No abras `index.html` con doble clic (`file://`): los módulos ES requieren servirse por HTTP. En producción basta cualquier hosting estático (GitHub Pages, Netlify…).
+> No abras `index.html` con doble clic (`file://`): los módulos ES requieren servirse por HTTP. En producción basta cualquier hosting estático (Vercel, GitHub Pages, Netlify…).
 
 ## Tests
 
@@ -64,6 +64,10 @@ Los ajustes y la sesión en curso se guardan en `localStorage`; el historial en 
 ## Instalación
 
 La app se puede instalar desde el navegador y funciona sin conexión. Instrucciones para Android, iPhone/iPad y escritorio, y limitaciones de las notificaciones, en [docs/INSTALACION.md](./docs/INSTALACION.md).
+
+## Despliegue
+
+El proyecto se despliega en Vercel sin build: al hacer push a `main`, Vercel publica la app. La configuración de cabeceras del service worker y el manifest está en `vercel.json`. Pasos, ajustes del proyecto y resolución de problemas en [docs/DESPLIEGUE.md](./docs/DESPLIEGUE.md).
 
 ## Estructura
 

@@ -44,6 +44,8 @@ SeriesGym/
 ├─ manifest.webmanifest
 ├─ sw.js
 ├─ package.json                # solo scripts; sin dependencias
+├─ vercel.json                 # cabeceras de sw.js y manifest
+├─ .vercelignore
 ├─ src/
 │  ├─ css/
 │  │  ├─ tokens.css            # variables de tema (dark/light/auto)
@@ -76,7 +78,7 @@ SeriesGym/
 │  ├─ unit/*.test.js
 │  └─ e2e/smoke.mjs
 ├─ tools/serve.mjs
-└─ .github/workflows/{ci,deploy}.yml
+└─ .github/workflows/ci.yml
 ```
 
 ### Modelo de datos
@@ -219,12 +221,12 @@ cualquier fase ──reset──► idle
 ## Fase 7 — CI, despliegue y documentación (PR 8)
 
 - [ ] `ci.yml`: `node --check`, tests unitarios, e2e CDP (Chromium preinstalado en `ubuntu-latest`) y verificación de que los assets del precache existen.
-- [ ] `deploy.yml`: publicar en GitHub Pages en cada push a `main`, sin `npm install`.
+- [ ] Despliegue en Vercel conectado a `main` (sin build) con `vercel.json`, cabeceras de `sw.js`/manifest y `.vercelignore`.
 - [ ] README final: capturas, características, instalación, desarrollo, arquitectura, tests y decisiones.
 - [ ] `CHANGELOG.md` y versión en `package.json`.
 - [ ] Revisión final en móvil real (Android + iOS): instalación, offline, wake lock, sonido, vibración.
 
-**Criterio de aceptación:** un PR no se mergea con CI en rojo; `main` se despliega solo; otra persona levanta el proyecto en < 5 min.
+**Criterio de aceptación:** un PR no se mergea con CI en rojo; `main` se despliega solo en Vercel; otra persona levanta el proyecto en < 5 min.
 
 ---
 
